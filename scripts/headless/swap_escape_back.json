@@ -1,0 +1,42 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "player.card:player-kalle",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.swap",
+      "hold": 0.05,
+      "t": 0.35
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.swap_target:player-alina",
+      "hold": 0.05,
+      "t": 0.6
+    },
+    {
+      "type": "key",
+      "name": "Escape",
+      "t": 0.85
+    },
+    {
+      "type": "key",
+      "name": "Escape",
+      "t": 1.1
+    },
+    {
+      "type": "key",
+      "name": "Escape",
+      "t": 1.35
+    },
+    {
+      "t": 1.95,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

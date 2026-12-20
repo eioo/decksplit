@@ -1,16 +1,16 @@
 {
   "events": [
     {
-      "t": 0.1,
-      "focus_key": "layout-left-right"
+      "focus_key": "layout:left_right",
+      "t": 0.1
     },
     {
-      "t": 0.3,
       "type": "key",
-      "name": "Enter"
+      "name": "Enter",
+      "t": 0.4
     },
     {
-      "t": 0.6,
+      "t": 1.05,
       "type": "mark",
       "name": "end"
     }

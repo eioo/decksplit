@@ -1,0 +1,33 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "player.card:player-kalle",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.swap",
+      "hold": 0.05,
+      "t": 0.35
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.swap_target:player-alina",
+      "hold": 0.05,
+      "t": 0.6
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.swap_confirm",
+      "hold": 0.05,
+      "t": 0.85
+    },
+    {
+      "t": 1.45,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

@@ -2,21 +2,20 @@
   "events": [
     {
       "t": 0.1,
-      "type": "key",
-      "name": "Tab"
+      "focus_key": "player.card:player-kalle"
     },
     {
-      "t": 0.25,
+      "t": 0.35,
       "type": "key",
-      "name": "Tab"
+      "name": "ArrowRight"
     },
     {
-      "t": 0.4,
+      "t": 0.6,
       "type": "key",
-      "name": "Enter"
+      "name": "ArrowDown"
     },
     {
-      "t": 0.75,
+      "t": 1.0,
       "type": "mark",
       "name": "end"
     }

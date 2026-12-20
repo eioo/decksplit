@@ -1,13 +1,13 @@
 {
   "events": [
     {
-      "t": 0.1,
       "type": "tap",
       "key": "play",
-      "hold": 0.05
+      "hold": 0.05,
+      "t": 0.1
     },
     {
-      "t": 0.5,
+      "t": 0.7,
       "type": "mark",
       "name": "end"
     }

@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "preview.region:player-alina",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "key",
+      "name": "Escape",
+      "t": 0.35
+    },
+    {
+      "t": 0.95,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

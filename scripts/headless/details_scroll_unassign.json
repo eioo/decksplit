@@ -1,0 +1,13 @@
+{
+  "events": [
+    {
+      "focus_key": "dialog.player_details.unassign",
+      "t": 0.1
+    },
+    {
+      "t": 0.75,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

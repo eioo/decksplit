@@ -1,0 +1,33 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "settings",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings_menu.settings",
+      "hold": 0.05,
+      "t": 0.35
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings.reconnect",
+      "hold": 0.05,
+      "t": 0.6
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings.done",
+      "hold": 0.05,
+      "t": 0.85
+    },
+    {
+      "t": 1.45,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

@@ -1,56 +1,36 @@
-//! Fixture-only running and failure session screens.
+//! Fixture-only simulated running and failure screens.
 
 use decksplit_core::SessionState;
-use decksplit_core::geometry::compute_layout;
+use decksplit_core::geometry::LayoutChoice;
 
+use crate::lobby_view::preview::preview_canvas;
 use crate::model::State;
-use crate::ui::{BODY, BRAND, LABEL, SMALL, TINY, Ui, badge, primary_button, secondary_button};
-use rune::{El, Tx, col, el, row, text};
+use crate::theme::icons;
+use crate::ui::{
+    BODY, BODY_MED, CAPTION, CAPTION_MED, SECTION, Ui, icon, primary_button, secondary_button,
+};
+use rune::{El, Tx, col, row, text};
 
-fn session_preview(s: &State, ui: &Ui) -> El {
-    let slots = s.lobby.active_slot_count();
-    let active = s.lobby.active_slots();
-    let layout = s.lobby.layout.resolve(slots.max(1));
-    let rects = compute_layout(1280, 800, slots.max(1), layout);
-    let width = if ui.compact { 300.0 } else { 380.0 };
-    let height = width * 800.0 / 1280.0;
-    let mut preview = el()
-        .key("session-layout-preview")
-        .size(width, height)
-        .radius(10.0)
-        .fill(ui.p.bg)
-        .border(1.0, ui.p.border);
+fn banner(label: &str, color: rune::Color, icon_def: &'static rune::Icon, ui: &Ui) -> El {
+    row()
+        .gap(8.0)
+        .center_y()
+        .px(14.0)
+        .py(7.0)
+        .radius(999.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, color.alpha(0.45))
+        .child(icon(icon_def, 18.0, color))
+        .child(text(label.to_string()).font(CAPTION_MED).color(color))
+}
 
-    for (i, rect) in rects.iter().enumerate() {
-        let x = rect.x as f32 / 1280.0 * width;
-        let y = rect.y as f32 / 800.0 * height;
-        let w = rect.w as f32 / 1280.0 * width;
-        let h = rect.h as f32 / 800.0 * height;
-        let name = active
-            .get(i)
-            .map(|slot| slot.display_name.clone())
-            .unwrap_or_else(|| format!("Slot {}", i + 1));
-        preview = preview.child(
-            el().absolute(x + 3.0, y + 3.0)
-                .size(w - 6.0, h - 6.0)
-                .center()
-                .gap(4.0)
-                .radius(6.0)
-                .fill(if i == 0 {
-                    ui.p.success_bg
-                } else {
-                    ui.p.elevated
-                })
-                .border(1.0, ui.p.accent.alpha(0.8))
-                .child(
-                    text(format!("Slot {}", i + 1))
-                        .font(TINY)
-                        .color(ui.p.accent_bright),
-                )
-                .child(text(name).font(LABEL).color(ui.p.text).truncate()),
-        );
+fn layout_text(slots: usize, layout: LayoutChoice) -> String {
+    match (slots, layout) {
+        (4, LayoutChoice::Automatic) => "Automatic 2×2 grid".into(),
+        (3, LayoutChoice::Automatic) => "Automatic, large left + two right".into(),
+        (_, LayoutChoice::Automatic) => layout.resolve(slots).label().into(),
+        _ => layout.label().into(),
     }
-    preview
 }
 
 pub fn session_screen(s: &State, ui: &Ui) -> El {
@@ -61,50 +41,41 @@ pub fn session_screen(s: &State, ui: &Ui) -> El {
             layout,
             summary,
         } => {
-            let layout_text = if *layout == decksplit_core::geometry::LayoutChoice::Automatic {
-                if *slots == 4 {
-                    "Automatic 2×2 grid".to_string()
-                } else if *slots == 3 {
-                    "Automatic, large left + two right".to_string()
-                } else {
-                    layout.label().to_string()
-                }
-            } else {
-                layout.label().to_string()
-            };
+            let base_w: f32 = if ui.compact() { 300.0 } else { 420.0 };
+            let screen_w: f32 = base_w.min(ui.content_width() - 32.0);
             col()
                 .key("session-running")
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .px(ui.pad)
-                .py(8.0)
+                .py(if ui.comfortable() { 18.0 } else { 8.0 })
                 .center()
-                .gap(if ui.short { 8.0 } else { 12.0 })
-                .child(badge(
+                .gap(if ui.comfortable() { 12.0 } else { 8.0 })
+                .child(banner(
                     "SIMULATED SESSION — NO GAME LAUNCHED",
-                    ui.p.warn,
-                    ui.p.warn_bg,
+                    ui.p.warning,
+                    &icons::WARNING,
+                    ui,
                 ))
                 .child(
                     text("Running fixture session")
                         .role("heading")
                         .level(1)
-                        .font(BRAND)
-                        .color(ui.p.text),
+                        .font(SECTION)
+                        .color(ui.p.text_primary),
                 )
                 .child(
-                    text(format!("{layout_text} · {summary}"))
-                    .font(SMALL)
-                    .color(ui.p.muted)
-                    .max_w(620.0)
-                    .wrap(),
+                    text(format!("{} · {summary}", layout_text(*slots, *layout)))
+                        .font(BODY)
+                        .color(ui.p.text_secondary)
+                        .max_w(640.0)
+                        .wrap(),
                 )
-                .child(session_preview(s, ui))
+                .child(preview_canvas(s, ui, screen_w, false))
                 .child(
                     text("Fixture state only: no Minecraft process exists, no files were changed, and no controllers are hidden or masked.")
-                        .font(SMALL)
-                        .color(ui.p.muted)
+                        .font(CAPTION)
+                        .color(ui.p.text_secondary)
                         .max_w(560.0)
                         .wrap(),
                 )
@@ -119,21 +90,21 @@ pub fn session_screen(s: &State, ui: &Ui) -> El {
             .w_full()
             .grow(1.0)
             .min_h(0.0)
-            .px(ui.pad)
-            .py(8.0)
+            .py(if ui.comfortable() { 18.0 } else { 8.0 })
             .center()
-            .gap(if ui.short { 10.0 } else { 14.0 })
-            .child(badge(
+            .gap(if ui.comfortable() { 12.0 } else { 8.0 })
+            .child(banner(
                 "SIMULATED FAILURE — NO GAME LAUNCHED",
-                ui.p.danger,
-                ui.p.danger_bg,
+                ui.p.error,
+                &icons::ERROR,
+                ui,
             ))
             .child(
                 text("Launch simulation failed")
                     .role("heading")
                     .level(1)
-                    .font(BRAND)
-                    .color(ui.p.text),
+                    .font(SECTION)
+                    .color(ui.p.text_primary),
             )
             .child(
                 col()
@@ -144,27 +115,27 @@ pub fn session_screen(s: &State, ui: &Ui) -> El {
                     .padding(14.0)
                     .gap(4.0)
                     .radius(12.0)
-                    .fill(ui.p.danger_bg)
-                    .border(1.0, ui.p.danger.alpha(0.65))
+                    .fill(ui.p.surface)
+                    .border(1.0, ui.p.error.alpha(0.5))
                     .child(
                         text(message.clone())
-                            .font(BODY)
-                            .color(ui.p.text)
+                            .font(BODY_MED)
+                            .color(ui.p.text_primary)
                             .w_full()
                             .wrap(),
                     )
                     .child(
                         text("Deterministic fixture failure. No process was started, nothing was masked, and no user file was touched.")
-                            .font(SMALL)
-                            .color(ui.p.muted)
+                            .font(CAPTION)
+                            .color(ui.p.text_secondary)
                             .w_full()
                             .wrap(),
                     ),
             )
             .child(
                 text("Return to the lobby to change packs or controllers, or retry to clear the one-shot fixture fault and simulate again.")
-                    .font(SMALL)
-                    .color(ui.p.muted)
+                    .font(CAPTION)
+                    .color(ui.p.text_secondary)
                     .max_w(580.0)
                     .wrap(),
             )

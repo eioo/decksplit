@@ -8,9 +8,12 @@ pub mod fixtures;
 pub mod geometry;
 mod lobby;
 mod model;
+mod palette;
+mod roster;
 mod validation;
 
 pub use geometry::{LayoutChoice, compute_layout};
 pub use lobby::LobbyState;
 pub use model::*;
-pub use validation::{validate_alias, validate_server};
+pub use palette::{PALETTE_SLOTS, PaletteAssignment};
+pub use validation::{ServerDraft, validate_alias, validate_server};

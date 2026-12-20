@@ -28,6 +28,27 @@ Stages can be reordered only with explicit rationale. M0/M1 are the initial requ
 
 **Exit gate:** app compiles and runs, unit tests pass, actual headless screenshots/tree produced or documented environment blocker, fixture Play does not spawn Minecraft, UI matches product brief. User can review screenshots; stop and report before enabling real side effects.
 
+## M1.5 — lobby redesign (presentation/interaction refactor)
+
+**Deliverable:** restructure the working M1 fixture UI into the approved neutral console multiplayer
+lobby plus interactive actual-geometry split-screen canvas, without changing domain contracts or
+starting M2.
+
+- Read and implement the approved design system, layout, components, navigation and responsive rules
+  in [`docs/redesign/00-REDESIGN-BRIEF.md`](redesign/00-REDESIGN-BRIEF.md) and its linked documents.
+  New visual guidance supersedes older `docs/02-UI-UX.md` where they conflict.
+- Keep the pinned Rune revision, pure `decksplit-core` as source of truth, all M1 fixture actions and
+  the fixture-only/no-real-side-effects boundary. Add pure support only where needed for the UI
+  (stable player palette, preview aspect-fit transform, server draft, roster swap/join helpers).
+- Verify native screenshots/trees and scripted interactions at 1280×800, 1280×720, 800×600 and
+  1920×1080, inspect the full-size PNGs, fix clipping/focus/responsive defects, update
+  `docs/PROGRESS.md`, and stop for user approval before M2.
+
+**Exit gate:** reviewable before/after screenshots and acceptance matrix S01–S17, pure/scripted checks
+passing, M1 functionality preserved, no real launches/device access/Prism edits, and explicit
+limitations recorded. See the M1.5 section of `docs/PROGRESS.md` for commands, evidence paths and
+observations.
+
 ## M2 — read-only Prism catalog and configuration
 
 **Deliverable:** real discovered base pack list and persisted harmless preferences; no game launch.

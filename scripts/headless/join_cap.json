@@ -1,0 +1,27 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "player.join",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.join.add_player",
+      "hold": 0.05,
+      "t": 0.35
+    },
+    {
+      "type": "tap",
+      "key": "dialog.join.add_player",
+      "hold": 0.05,
+      "t": 0.6
+    },
+    {
+      "t": 1.2,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

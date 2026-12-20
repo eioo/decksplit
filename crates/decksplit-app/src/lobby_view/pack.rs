@@ -1,144 +1,155 @@
-//! Pack selection card.
+//! One wide modpack strip: fixture icon, title/metadata and separate actions.
 
 use crate::model::{Overlay, State};
-use crate::ui::{
-    BODY_MED, HEADING, ID, LABEL, SMALL, Ui, badge, card, focusable, secondary_button,
-    section_title,
-};
-use rune::{El, col, el, row, text};
+use crate::theme::icons;
+use crate::ui::{BODY, BODY_MED, BUTTON_SMALL, PACK_TITLE, Ui, focusable, icon, pack_icon};
+use rune::{El, Tx, col, row, text};
 
-fn pack_icon(name: &str, ui: &Ui) -> El {
-    let initial = name
-        .chars()
-        .find(|c| c.is_ascii_alphanumeric())
-        .map(|c| c.to_ascii_uppercase().to_string())
-        .unwrap_or_else(|| "M".into());
-    el().size(40.0, 40.0)
-        .center()
-        .radius(11.0)
-        .fill(ui.p.success_bg)
-        .border(1.0, ui.p.accent.alpha(0.65))
-        .child(text(initial).font(HEADING).color(ui.p.focus))
+fn action_button(key: &str, label: &str, icon_def: Option<&'static rune::Icon>, ui: &Ui) -> El {
+    let mut button = focusable(key, label, ui)
+        .h(if ui.comfortable() { 46.0 } else { 42.0 })
+        .px(if ui.compact() { 10.0 } else { 14.0 })
+        .gap(7.0)
+        .center_y()
+        .radius(10.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, ui.p.border_subtle)
+        .hover_fill(ui.p.surface_hover)
+        .press_fill(ui.p.surface_pressed);
+    if let Some(def) = icon_def {
+        button = button.child(icon(def, 18.0, ui.p.text_secondary));
+    }
+    button.child(
+        text(label.to_string())
+            .font(BUTTON_SMALL)
+            .color(ui.p.text_primary),
+    )
 }
 
-pub(super) fn pack_card(s: &State, ui: &Ui) -> El {
-    let mut card = card("pack-card", ui).child(
-        row()
-            .w_full()
-            .center_y()
-            .justify_between()
-            .gap(8.0)
-            .child(section_title("Minecraft instance", ui))
-            .child(badge("Fixture catalog", ui.p.muted, ui.p.elevated)),
-    );
+pub fn pack_strip(s: &State, ui: &Ui) -> El {
+    let icon_size = if ui.comfortable() { 56.0 } else { 46.0 };
+    let (title, subtitle) = match s.lobby.selected_pack() {
+        Some(pack) => (pack.name.clone(), pack.subtitle()),
+        None => (
+            "Choose a modpack".into(),
+            "No base instance selected".to_string(),
+        ),
+    };
+    let icon_name = s
+        .lobby
+        .selected_pack()
+        .map(|p| p.name.as_str())
+        .unwrap_or("Minecraft");
 
-    if let Some(pack) = s.lobby.selected_pack() {
-        let selector = focusable(
-            "pack-trigger",
-            format!("Change Minecraft instance, currently {}", pack.name),
-            ui,
-        )
-        .w_full()
-        .h(if ui.compact { 58.0 } else { 62.0 })
-        .px(12.0)
-        .gap(12.0)
-        .center_y()
-        .radius(12.0)
-        .fill(ui.p.elevated)
-        .border(1.0, ui.p.border)
-        .hover_fill(ui.p.hover)
-        .press_fill(ui.p.press)
-        .on_press(|s: &mut State| s.open_overlay(Overlay::PackPicker))
-        .child(pack_icon(&pack.name, ui))
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .gap(1.0)
-                .child(
-                    text(pack.name.clone())
-                        .font(BODY_MED)
-                        .color(ui.p.text)
-                        .truncate(),
-                )
-                .child(
-                    text(format!("{} · {}", pack.minecraft, pack.loader))
-                        .font(SMALL)
-                        .color(ui.p.muted)
-                        .truncate(),
-                ),
-        )
-        .child(text("Change").font(LABEL).color(ui.p.accent_bright));
-
-        card = card.child(selector).child(
-            row()
-                .w_full()
-                .center_y()
-                .justify_between()
-                .gap(8.0)
-                .child(
-                    text(format!("Stable ID: {}", pack.id))
-                        .font(ID)
-                        .color(ui.p.faint)
-                        .grow(1.0)
-                        .shrink()
-                        .truncate(),
-                )
-                .child(
-                    secondary_button("open-prism", "Open Prism", ui)
-                        .h(36.0)
-                        .px(12.0)
-                        .on_press(|s: &mut State| s.open_overlay(Overlay::About)),
-                ),
-        );
-        if pack.controlify == Some(false) {
-            card = card.child(
-                text("Controlify not detected — in-game controller support may be missing; play is still allowed.")
-                    .key("controlify-inline-warning")
-                    .role("alert")
-                    .font(SMALL)
-                    .color(ui.p.warn)
-                    .w_full()
-                    .wrap(),
-            );
-        }
-    } else {
-        card = card
+    let mut actions = row().gap(8.0).center_y().shrink();
+    if s.lobby.selected_pack().is_some() {
+        actions = actions
             .child(
-                col()
-                    .key("no-packs-empty")
-                    .w_full()
-                    .padding(12.0)
-                    .gap(8.0)
-                    .radius(12.0)
-                    .fill(ui.p.elevated)
-                    .child(
-                        text("No base Minecraft instance found")
-                            .font(BODY_MED)
-                            .color(ui.p.text),
-                    )
-                    .child(
-                        text("The fixture catalog is empty. Real Prism discovery arrives in M2; load the sample fixture to preview the lobby.")
-                            .font(SMALL)
-                            .color(ui.p.muted)
-                            .w_full()
-                            .wrap(),
-                    ),
+                action_button("pack.open_prism", "Open Prism", Some(&icons::INFO), ui)
+                    .on_press(|s: &mut State| s.open_overlay(Overlay::OpenPrism)),
             )
             .child(
-                row()
-                    .w_full()
-                    .gap(8.0)
-                    .child(
-                        secondary_button("load-sample-catalog", "Load sample catalog", ui)
-                            .grow(1.0)
-                            .on_press(|s: &mut State| s.load_sample_catalog()),
-                    )
-                    .child(
-                        secondary_button("setup-help", "Setup help", ui)
-                            .on_press(|s: &mut State| s.open_overlay(Overlay::About)),
-                    ),
+                action_button("pack.change", "Change", Some(&icons::CHEVRON_DOWN), ui)
+                    .on_press(|s: &mut State| s.open_overlay(Overlay::PackPicker)),
+            );
+    } else {
+        actions = actions
+            .child(
+                action_button("pack.load_sample", "Load sample", None, ui)
+                    .on_press(|s: &mut State| s.load_sample_catalog()),
+            )
+            .child(
+                action_button("pack.change", "Choose modpack", None, ui)
+                    .on_press(|s: &mut State| s.open_overlay(Overlay::PackPicker)),
             );
     }
-    card
+
+    let meta = col()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .gap(2.0)
+        .child(
+            text(title)
+                .key("pack-title")
+                .font(PACK_TITLE)
+                .color(ui.p.text_primary)
+                .truncate(),
+        )
+        .child(
+            text(subtitle)
+                .key("pack-subtitle")
+                .font(if ui.compact() { BUTTON_SMALL } else { BODY })
+                .color(ui.p.text_secondary)
+                .truncate(),
+        );
+
+    row()
+        .key("pack-strip")
+        .w_full()
+        .shrink()
+        .min_h(if ui.comfortable() { 88.0 } else { 74.0 })
+        .px(if ui.comfortable() { 18.0 } else { 14.0 })
+        .py(if ui.comfortable() { 14.0 } else { 10.0 })
+        .gap(14.0)
+        .center_y()
+        .justify_between()
+        .radius(14.0)
+        .fill(ui.p.surface)
+        .border(1.0, ui.p.separator)
+        .child(
+            row()
+                .gap(14.0)
+                .center_y()
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0)
+                .child(pack_icon(icon_name, ui, icon_size))
+                .child(meta),
+        )
+        .child(actions)
+}
+
+/// Small fixture-only informational dialog used by the Open Prism action.
+pub fn open_prism_modal(s: &State, ui: &Ui) -> El {
+    use crate::modals::{dialog_shell, modal_backdrop};
+    use crate::ui::secondary_button;
+    let pack = s
+        .lobby
+        .selected_pack()
+        .map(|p| p.name.clone())
+        .unwrap_or_else(|| "Minecraft".into());
+    let dialog = dialog_shell(
+        "open-prism-dialog",
+        "open-prism-title",
+        "Open Prism",
+        520.0,
+        s.modal_opener(),
+        "dialog.open_prism.close",
+        "Close",
+        ui,
+    )
+    .child(
+        text(format!(
+            "Prism Launcher was not opened. {pack} is selected in the deterministic fixture catalog only."
+        ))
+        .font(BODY_MED)
+        .color(ui.p.text_primary)
+        .w_full()
+        .wrap(),
+    )
+    .child(
+        text("Real read-only Prism discovery and the external Open Prism action arrive in M2. This M1.5 build never starts Prism, Minecraft or any other process.")
+            .font(BODY)
+            .color(ui.p.text_secondary)
+            .w_full()
+            .wrap(),
+    )
+    .child(
+        row().w_full().justify_end().child(
+            secondary_button("dialog.open_prism.done", "Done", ui)
+                .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),
+        ),
+    );
+    modal_backdrop("open-prism-backdrop", ui, dialog)
 }

@@ -1,0 +1,28 @@
+{
+  "events": [
+    {
+      "focus_key": "settings",
+      "t": 0.1
+    },
+    {
+      "type": "key",
+      "name": "Enter",
+      "t": 0.35
+    },
+    {
+      "type": "key",
+      "name": "Tab",
+      "t": 0.6
+    },
+    {
+      "type": "key",
+      "name": "Enter",
+      "t": 0.85
+    },
+    {
+      "t": 1.45,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

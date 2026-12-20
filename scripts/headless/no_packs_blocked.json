@@ -1,19 +1,19 @@
 {
   "events": [
     {
-      "t": 0.1,
       "type": "tap",
       "key": "play",
-      "hold": 0.05
+      "hold": 0.05,
+      "t": 0.1
     },
     {
-      "t": 0.35,
       "type": "tap",
-      "key": "open-logs",
-      "hold": 0.05
+      "key": "preflight.details",
+      "hold": 0.05,
+      "t": 0.35
     },
     {
-      "t": 0.7,
+      "t": 0.95,
       "type": "mark",
       "name": "end"
     }

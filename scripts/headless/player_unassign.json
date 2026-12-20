@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "player.card:player-kalle",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.unassign",
+      "hold": 0.05,
+      "t": 0.35
+    },
+    {
+      "t": 0.95,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

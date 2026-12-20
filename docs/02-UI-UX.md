@@ -1,5 +1,13 @@
 # Rune GUI and interaction specification
 
+> **M1.5 update:** The visual, layout, colour and interaction guidance below is the historical M1
+> planning spec. The approved M1.5 neutral console-lobby redesign is documented in
+> [`docs/redesign/00-REDESIGN-BRIEF.md`](redesign/00-REDESIGN-BRIEF.md) and its linked documents
+> (visual system, lobby layout, components, navigation, responsive rules, acceptance matrix). Where
+> they conflict, the redesign docs supersede this file. Domain contracts, validation policy,
+> fixture-only safety rules and later milestones remain unchanged. M1 history is preserved in
+> `docs/PROGRESS.md`.
+
 ## Layout direction
 
 Design a clean, original native gaming launcher. The base reference viewport is 1280×800 (Steam Deck). Keep all essential controls reachable on 800×600 and 1280×720; handle 1920×1080 without excessive stretching. Scale according to effective logical viewport and Rune DPI handling, not hardcoded pixels only.

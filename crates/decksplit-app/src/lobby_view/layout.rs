@@ -1,249 +1,193 @@
-//! Layout picker card and slot previews.
+//! Layout controls: selected state is persisted layout choice, focus is separate.
 
-use decksplit_core::geometry::{LayoutChoice, SlotRect, compute_layout};
+use decksplit_core::geometry::{LayoutChoice, compute_layout};
 
+use crate::labels::resolved_layout_label;
 use crate::model::State;
-use crate::ui::{LABEL, SMALL, TINY, Ui, badge, card, focusable, section_title};
+use crate::theme::icons;
+use crate::ui::{CAPTION, CAPTION_MED, Ui, focusable_with, icon};
 use rune::{El, col, el, row, text};
 
-fn mini_layout_icon(choice: LayoutChoice, slots: usize, ui: &Ui) -> El {
-    let resolved = choice.resolve(slots);
-    let rects = compute_layout(1280, 800, slots.clamp(1, 4), resolved);
-    let mut icon = el()
-        .size(26.0, 18.0)
-        .radius(4.0)
-        .fill(ui.p.bg)
-        .border(1.0, ui.p.border);
-    for (i, r) in rects.iter().enumerate() {
-        let w = (r.w as f32 / 1280.0 * 26.0 - 2.0).max(3.0);
-        let h = (r.h as f32 / 800.0 * 18.0 - 2.0).max(3.0);
-        let x = r.x as f32 / 1280.0 * 26.0 + 1.0;
-        let y = r.y as f32 / 800.0 * 18.0 + 1.0;
-        icon = icon.child(el().absolute(x, y).size(w, h).radius(1.5).fill(if i == 0 {
-            ui.p.accent_bright
-        } else {
-            ui.p.muted
-        }));
+pub fn layout_id(choice: LayoutChoice) -> &'static str {
+    match choice {
+        LayoutChoice::TopBottom => "top_bottom",
+        LayoutChoice::LeftRight => "left_right",
+        LayoutChoice::Automatic => "automatic",
     }
-    icon
 }
 
-fn layout_tile(
-    s: &State,
-    choice: LayoutChoice,
-    label: &str,
-    key: &str,
-    slots: usize,
-    ui: &Ui,
-) -> El {
-    let selected = s.lobby.layout == choice;
+fn mini_layout(choice: LayoutChoice, slots: usize, selected: bool, ui: &Ui) -> El {
+    let resolved = choice.resolve(slots.max(1));
+    let rects = compute_layout(28, 18, slots.max(1), resolved);
+    let fill_region = if selected {
+        ui.p.selection_border
+    } else {
+        ui.p.text_muted
+    };
+    let mut icon_el = el()
+        .size(28.0, 18.0)
+        .radius(4.0)
+        .fill(ui.p.preview_frame)
+        .border(1.0, ui.p.separator);
+    for r in rects {
+        let x = r.x as f32;
+        let y = r.y as f32;
+        let w = (r.w as f32 - 2.0).max(2.0);
+        let h = (r.h as f32 - 2.0).max(2.0);
+        icon_el = icon_el.child(
+            el().absolute(x + 1.0, y + 1.0)
+                .size(w, h)
+                .radius(1.0)
+                .fill(fill_region),
+        );
+    }
+    icon_el
+}
+
+fn layout_tile(s: &State, choice: LayoutChoice, ui: &Ui) -> El {
+    let slots = s.lobby.active_slot_count();
     let supported = choice.support(slots.max(1)).is_ok();
-    let fill = if selected {
-        ui.p.success_bg
-    } else {
-        ui.p.elevated
-    };
-    let border = if selected { ui.p.accent } else { ui.p.border };
-    let label_color = if !supported {
-        ui.p.faint
-    } else if selected {
-        ui.p.text
-    } else {
-        ui.p.muted
-    };
-
-    let body = col()
-        .center()
-        .gap(4.0)
-        .child(mini_layout_icon(choice, slots, ui))
-        .child(text(label).font(LABEL).color(label_color));
-
-    if supported {
-        focusable(key, label, ui)
-            .grow(1.0)
-            .h(if ui.compact { 60.0 } else { 58.0 })
-            .center()
-            .radius(10.0)
-            .fill(fill)
-            .border(if selected { 1.5 } else { 1.0 }, border)
-            .hover_fill(if selected {
-                ui.p.success_bg
+    let selected = s.lobby.layout == choice;
+    let label = choice.label();
+    let key = format!("layout:{}", layout_id(choice));
+    let base = row()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h(if ui.comfortable() { 52.0 } else { 46.0 })
+        .px(if ui.compact() { 8.0 } else { 6.0 })
+        .gap(5.0)
+        .center_y()
+        .radius(10.0)
+        .fill(if selected {
+            ui.p.surface_raised
+        } else {
+            ui.p.surface
+        })
+        .border(
+            if selected { 1.5 } else { 1.0 },
+            if selected {
+                ui.p.selection_border
             } else {
-                ui.p.hover
-            })
-            .press_fill(ui.p.press)
-            .on_press(move |s: &mut State| s.select_layout(choice))
-            .child(body)
-    } else {
-        el().key(key)
+                ui.p.separator
+            },
+        )
+        .hover_fill(if selected {
+            ui.p.surface_raised
+        } else {
+            ui.p.surface_hover
+        })
+        .press_fill(ui.p.surface_pressed)
+        .child(mini_layout(choice, slots, selected, ui))
+        .child(
+            col().grow(1.0).shrink().min_w(0.0).child(
+                text(label)
+                    .font(CAPTION_MED)
+                    .color(if supported {
+                        if selected {
+                            ui.p.text_primary
+                        } else {
+                            ui.p.text_secondary
+                        }
+                    } else {
+                        ui.p.text_disabled
+                    })
+                    .truncate(),
+            ),
+        );
+    if selected {
+        let tile = base.child(icon(&icons::CHECK, 16.0, ui.p.selection_border));
+        if supported {
+            return focusable_with(
+                row_props(tile),
+                key,
+                format!("Layout: {label}, selected"),
+                ui,
+            )
+            .on_press(move |s: &mut State| s.select_layout(choice));
+        }
+        return tile;
+    }
+    if !supported {
+        let reason = choice.support(slots.max(1)).err().unwrap_or("Unavailable");
+        return el()
+            .key(key)
             .role("button")
-            .label(format!(
-                "{label} — unavailable: {reason}",
-                reason = choice.support(slots.max(1)).err().unwrap_or("")
-            ))
+            .label(format!("{label} — unavailable: {reason}"))
             .disabled(true)
             .aria_disabled(true)
             .focusable(false)
             .grow(1.0)
-            .h(if ui.compact { 60.0 } else { 58.0 })
-            .center()
+            .shrink()
+            .min_w(0.0)
+            .h(if ui.comfortable() { 52.0 } else { 46.0 })
+            .px(if ui.compact() { 8.0 } else { 6.0 })
+            .gap(5.0)
+            .center_y()
             .radius(10.0)
-            .fill(fill)
-            .border(1.0, border)
+            .fill(ui.p.surface)
+            .border(1.0, ui.p.separator)
             .opacity(0.55)
-            .child(body)
+            .child(mini_layout(choice, slots, false, ui))
+            .child(
+                text(label)
+                    .font(CAPTION_MED)
+                    .color(ui.p.text_disabled)
+                    .truncate(),
+            );
     }
+    focusable_with(row_props(base), key, format!("Layout: {label}"), ui)
+        .on_press(move |s: &mut State| s.select_layout(choice))
 }
 
-fn layout_preview(slots: usize, layout: LayoutChoice, ui: &Ui) -> El {
-    let w = if ui.compact { 144.0 } else { 126.0 };
-    let h = w * 800.0 / 1280.0;
-    let rects: Vec<SlotRect> = compute_layout(1280, 800, slots, layout);
-    let mut preview = el()
-        .key("layout-preview")
-        .size(w, h)
-        .radius(8.0)
-        .fill(ui.p.bg)
-        .border(1.0, ui.p.border);
-    if slots == 0 {
-        return preview.child(
-            text("No active slots")
-                .font(TINY)
-                .color(ui.p.faint)
-                .absolute(10.0, h / 2.0 - 7.0),
-        );
-    }
-    for (i, r) in rects.iter().enumerate() {
-        let x = r.x as f32 / 1280.0 * w;
-        let y = r.y as f32 / 800.0 * h;
-        let rw = r.w as f32 / 1280.0 * w;
-        let rh = r.h as f32 / 800.0 * h;
-        preview = preview.child(
-            el().absolute(x + 2.0, y + 2.0)
-                .size(rw - 4.0, rh - 4.0)
-                .center()
-                .radius(4.0)
-                .fill(if i == 0 {
-                    ui.p.success_bg
-                } else {
-                    ui.p.elevated
-                })
-                .border(1.0, ui.p.accent.alpha(0.7))
-                .child(
-                    text(format!("{}", i + 1))
-                        .font(TINY)
-                        .color(ui.p.accent_bright),
-                ),
-        );
-    }
-    preview
+// `focusable_with` applies focus/key/press handling to the already styled tile row.
+fn row_props(tile: El) -> El {
+    tile
 }
 
-pub(super) fn layout_card(s: &State, ui: &Ui) -> El {
+pub fn layout_controls(s: &State, ui: &Ui) -> El {
     let slots = s.lobby.active_slot_count();
-    let effective = slots.max(1);
-    let choice = s.lobby.layout;
-    let resolved = choice.resolve(effective);
-    let rects = if slots == 0 {
-        Vec::new()
-    } else {
-        compute_layout(1280, 800, effective, resolved)
-    };
-    let first = rects.first().copied();
-    let resolution = first
-        .map(|r| format!("{}×{} each on 1280×800", r.w, r.h))
-        .unwrap_or_default();
-    let resolved_label = if slots == 0 {
-        "assign a controller to choose layout".to_string()
-    } else if choice == LayoutChoice::Automatic && resolved != LayoutChoice::Automatic {
-        format!("Automatic → {}", resolved.label())
-    } else if resolved == LayoutChoice::Automatic && effective == 4 {
-        "Automatic → 2×2 grid".into()
-    } else if resolved == LayoutChoice::Automatic && effective == 3 {
-        "Automatic → large left, two right".into()
-    } else {
-        resolved.label().to_string()
-    };
-
-    let tiles = row()
+    let row_el = row()
+        .key("layout-controls")
         .w_full()
         .gap(8.0)
-        .child(layout_tile(
-            s,
-            LayoutChoice::TopBottom,
-            "Top / bottom",
-            "layout-top-bottom",
-            slots,
-            ui,
-        ))
-        .child(layout_tile(
-            s,
-            LayoutChoice::LeftRight,
-            "Left / right",
-            "layout-left-right",
-            slots,
-            ui,
-        ))
-        .child(layout_tile(
-            s,
-            LayoutChoice::Automatic,
-            "Automatic",
-            "layout-automatic",
-            slots,
-            ui,
-        ));
-
-    let mut info = col()
-        .gap(4.0)
-        .child(
-            text(format!("{slots} active slot(s) · {resolved_label}"))
-                .font(SMALL)
-                .color(ui.p.text),
-        )
-        .child(text(resolution).font(SMALL).color(ui.p.muted));
+        .child(layout_tile(s, LayoutChoice::TopBottom, ui))
+        .child(layout_tile(s, LayoutChoice::LeftRight, ui))
+        .child(layout_tile(s, LayoutChoice::Automatic, ui));
+    let resolved_text = if slots == 0 {
+        "Add a controller to choose a layout".to_string()
+    } else {
+        resolved_layout_label(s.lobby.layout, slots)
+    };
+    let mut resolved_col = col().w_full().gap(4.0).child(
+        text(resolved_text)
+            .key("layout-resolved")
+            .font(CAPTION_MED)
+            .color(ui.p.text_secondary)
+            .w_full()
+            .wrap(),
+    );
     if slots >= 3 {
-        let reason = if slots >= 4 {
-            "Explicit 3/4-player layouts are disabled until verified on hardware."
-        } else {
-            "Specific 3-player layouts are disabled until verified on hardware."
-        };
-        info = info.child(text(reason).font(TINY).color(ui.p.warn).wrap());
+        resolved_col = resolved_col.child(
+            text("Automatic only until 3/4-player layouts are verified")
+                .key("layout-note")
+                .font(CAPTION)
+                .color(ui.p.warning)
+                .w_full()
+                .wrap(),
+        );
     }
+    let mut body = col().w_full().gap(8.0).child(row_el).child(resolved_col);
     if let Some(error) = &s.layout_error {
-        info = info.child(text(error.clone()).font(TINY).color(ui.p.danger).wrap());
+        body = body.child(
+            text(error.clone())
+                .key("layout-error")
+                .role("alert")
+                .font(CAPTION)
+                .color(ui.p.error)
+                .w_full()
+                .wrap(),
+        );
     }
-
-    card("layout-card", ui)
-        .child(
-            row()
-                .w_full()
-                .center_y()
-                .justify_between()
-                .child(section_title("Layout", ui))
-                .child(badge(
-                    if slots >= 3 {
-                        "Automatic verified only"
-                    } else {
-                        "2-player choices"
-                    },
-                    ui.p.muted,
-                    ui.p.elevated,
-                )),
-        )
-        .child(
-            row()
-                .w_full()
-                .gap(12.0)
-                .items_center()
-                .child(
-                    col()
-                        .grow(1.0)
-                        .shrink()
-                        .min_w(0.0)
-                        .gap(8.0)
-                        .child(tiles)
-                        .child(info),
-                )
-                .child(layout_preview(slots, resolved, ui)),
-        )
+    body
 }

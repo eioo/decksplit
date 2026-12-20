@@ -1,0 +1,27 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "connection.open",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.connection.lan",
+      "hold": 0.05,
+      "t": 0.4
+    },
+    {
+      "type": "tap",
+      "key": "dialog.connection.apply",
+      "hold": 0.05,
+      "t": 0.7
+    },
+    {
+      "t": 1.35,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

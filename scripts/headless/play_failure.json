@@ -1,31 +1,37 @@
 {
   "events": [
     {
-      "t": 0.1,
       "type": "tap",
-      "key": "open-settings",
-      "hold": 0.05
+      "key": "settings",
+      "hold": 0.05,
+      "t": 0.1
     },
     {
-      "t": 0.35,
       "type": "tap",
-      "key": "toggle-simulate-failure",
-      "hold": 0.05
+      "key": "dialog.settings_menu.settings",
+      "hold": 0.05,
+      "t": 0.35
     },
     {
-      "t": 0.6,
       "type": "tap",
-      "key": "settings-done",
-      "hold": 0.05
+      "key": "dialog.settings.toggle_failure",
+      "hold": 0.05,
+      "t": 0.6
     },
     {
-      "t": 0.85,
+      "type": "tap",
+      "key": "dialog.settings.done",
+      "hold": 0.05,
+      "t": 0.85
+    },
+    {
       "type": "tap",
       "key": "play",
-      "hold": 0.05
+      "hold": 0.05,
+      "t": 1.1
     },
     {
-      "t": 1.25,
+      "t": 1.7,
       "type": "mark",
       "name": "end"
     }

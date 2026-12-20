@@ -1,18 +1,18 @@
 {
   "events": [
     {
-      "t": 0.1,
       "type": "tap",
-      "key": "pack-trigger",
-      "hold": 0.05
+      "key": "pack.change",
+      "hold": 0.05,
+      "t": 0.1
     },
     {
-      "t": 0.3,
       "type": "key",
-      "name": "Escape"
+      "name": "Escape",
+      "t": 0.35
     },
     {
-      "t": 0.6,
+      "t": 0.95,
       "type": "mark",
       "name": "end"
     }

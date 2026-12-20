@@ -1,0 +1,26 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "player.card:player-kalle",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.assign",
+      "hold": 0.05,
+      "t": 0.35
+    },
+    {
+      "type": "key",
+      "name": "Escape",
+      "t": 0.6
+    },
+    {
+      "t": 1.2,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "connection.open",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.connection.lan",
+      "hold": 0.05,
+      "t": 0.4
+    },
+    {
+      "type": "type",
+      "text": "bad host",
+      "every": 0.01,
+      "t": 0.7
+    },
+    {
+      "type": "tap",
+      "key": "dialog.connection.cancel",
+      "hold": 0.05,
+      "t": 1.0
+    },
+    {
+      "t": 2.3,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

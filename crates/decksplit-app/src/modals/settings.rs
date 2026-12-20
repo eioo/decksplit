@@ -1,14 +1,119 @@
-//! Fixture settings dialog.
+//! Settings entry menu plus fixture settings dialog (logs/about live behind the menu).
 
 use crate::modals::{dialog_shell, modal_backdrop};
-use crate::model::State;
-use crate::ui::{LABEL, SMALL, Ui, focusable, secondary_button};
+use crate::model::{Overlay, State};
+use crate::theme::icons;
+use crate::ui::{BODY_MED, CAPTION, LABEL, Ui, focusable, icon, secondary_button};
 use rune::{El, Tx, col, el, row, text};
+
+fn menu_item(
+    key: &str,
+    title: &str,
+    caption: &str,
+    icon_def: &'static rune::Icon,
+    overlay: Overlay,
+    autofocus: bool,
+    ui: &Ui,
+) -> El {
+    let mut item = focusable(key, format!("Open {title}"), ui)
+        .w_full()
+        .h(if ui.comfortable() { 58.0 } else { 52.0 })
+        .px(14.0)
+        .gap(12.0)
+        .center_y()
+        .radius(12.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, ui.p.separator)
+        .hover_fill(ui.p.surface_hover)
+        .press_fill(ui.p.surface_pressed)
+        .on_press(move |s: &mut State| s.open_overlay_from(overlay.clone(), "settings"))
+        .child(
+            el().size(36.0, 36.0)
+                .center()
+                .radius(18.0)
+                .fill(ui.p.surface)
+                .child(icon(icon_def, 18.0, ui.p.text_secondary)),
+        )
+        .child(
+            col()
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0)
+                .gap(1.0)
+                .child(
+                    text(title.to_string())
+                        .font(BODY_MED)
+                        .color(ui.p.text_primary),
+                )
+                .child(
+                    text(caption.to_string())
+                        .font(CAPTION)
+                        .color(ui.p.text_secondary)
+                        .truncate(),
+                ),
+        )
+        .child(icon(&icons::CHEVRON_DOWN, 16.0, ui.p.text_muted));
+    if autofocus {
+        item = item.autofocus();
+    }
+    item
+}
+
+pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
+    let dialog = dialog_shell(
+        "settings-menu-dialog",
+        "settings-menu-title",
+        "Menu",
+        500.0,
+        s.modal_opener(),
+        "dialog.settings_menu.close",
+        "Close",
+        ui,
+    )
+    .child(
+        text("Choose a lobby screen or tool.")
+            .font(CAPTION)
+            .color(ui.p.text_secondary),
+    )
+    .child(
+        col()
+            .w_full()
+            .gap(8.0)
+            .child(menu_item(
+                "dialog.settings_menu.settings",
+                "Settings",
+                "Fixture tools, simulation failure and reset",
+                &icons::GEAR,
+                Overlay::Settings,
+                true,
+                ui,
+            ))
+            .child(menu_item(
+                "dialog.settings_menu.logs",
+                "Logs",
+                "In-memory fixture event log",
+                &icons::LOGS,
+                Overlay::Logs,
+                false,
+                ui,
+            ))
+            .child(menu_item(
+                "dialog.settings_menu.about",
+                "About DeckSplit",
+                "M1.5 milestone, toolkit pin and safety notes",
+                &icons::INFO,
+                Overlay::About,
+                false,
+                ui,
+            )),
+    );
+    modal_backdrop("settings-menu-backdrop", ui, dialog)
+}
 
 pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
     let on = s.lobby.simulate_failure;
     let toggle = focusable(
-        "toggle-simulate-failure",
+        "dialog.settings.toggle_failure",
         "Simulate launch failure on next Play",
         ui,
     )
@@ -16,22 +121,18 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
     .checked(on)
     .size(48.0, 26.0)
     .radius(13.0)
-    .fill(if on { ui.p.danger } else { ui.p.elevated })
-    .border(1.0, if on { ui.p.danger } else { ui.p.border })
-    .on_press(|s: &mut State| {
-        s.lobby.simulate_failure = !s.lobby.simulate_failure;
-        let state = if s.lobby.simulate_failure {
-            "enabled"
-        } else {
-            "disabled"
-        };
-        s.log(format!("Fixture launch failure simulation {state}"));
-    })
+    .fill(if on { ui.p.error } else { ui.p.surface_hover })
+    .border(1.0, if on { ui.p.error } else { ui.p.separator })
+    .on_press(|s: &mut State| s.toggle_simulate_failure())
     .child(
         el().absolute(if on { 24.0 } else { 2.0 }, 2.0)
             .size(22.0, 22.0)
             .radius(11.0)
-            .fill(ui.p.text),
+            .fill(if on {
+                ui.p.text_primary
+            } else {
+                ui.p.text_secondary
+            }),
     );
 
     let dialog = dialog_shell(
@@ -39,17 +140,24 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
         "settings-dialog-title",
         "Settings",
         620.0,
-        "open-settings",
+        s.modal_opener(),
+        "dialog.settings.close",
+        "Close",
         ui,
+    )
+    .child(
+        text("Fixture tools")
+            .font(LABEL)
+            .color(ui.p.text_secondary),
     )
     .child(
         col()
             .w_full()
-            .padding(12.0)
-            .gap(8.0)
-            .radius(10.0)
-            .fill(ui.p.elevated)
-            .border(1.0, ui.p.border)
+            .padding(14.0)
+            .gap(10.0)
+            .radius(12.0)
+            .fill(ui.p.surface_raised)
+            .border(1.0, ui.p.separator)
             .child(
                 row()
                     .w_full()
@@ -60,62 +168,99 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
                         col()
                             .grow(1.0)
                             .shrink()
+                            .min_w(0.0)
                             .gap(2.0)
                             .child(
                                 text("Simulate launch failure on next Play")
-                                    .font(LABEL)
-                                    .color(ui.p.text),
+                                    .font(BODY_MED)
+                                    .color(ui.p.text_primary),
                             )
                             .child(
-                                text("Fixture control: Play records a simulated failed startup instead of a running session. Nothing ever launches.")
-                                    .font(SMALL)
-                                    .color(ui.p.muted)
+                                text("Play records a simulated failed startup instead of a running session. Nothing ever launches.")
+                                    .font(CAPTION)
+                                    .color(ui.p.text_secondary)
                                     .wrap(),
                             ),
                     )
                     .child(toggle),
-            ),
-    )
-    .child(
-        row()
-            .w_full()
-            .center_y()
-            .justify_between()
-            .gap(10.0)
+            )
+            .child(el().w_full().h(1.0).fill(ui.p.separator))
             .child(
-                col()
-                    .grow(1.0)
-                    .shrink()
-                    .gap(2.0)
-                    .child(text("Reset fixture state").font(LABEL).color(ui.p.text))
+                row()
+                    .w_full()
+                    .center_y()
+                    .justify_between()
+                    .gap(12.0)
                     .child(
-                        text("Restores the default fixture packs, players, layout, server, overlays and simulated failure flag.")
-                            .font(SMALL)
-                            .color(ui.p.muted)
-                            .wrap(),
+                        col()
+                            .grow(1.0)
+                            .shrink()
+                            .min_w(0.0)
+                            .gap(2.0)
+                            .child(
+                                text("Reconnect offline fixture controllers")
+                                    .font(BODY_MED)
+                                    .color(ui.p.text_primary),
+                            )
+                            .child(
+                                text("Simulated hotplug: reconnects fixture controllers that are currently offline. No device access.")
+                                    .font(CAPTION)
+                                    .color(ui.p.text_secondary)
+                                    .wrap(),
+                            ),
+                    )
+                    .child(
+                        secondary_button(
+                            "dialog.settings.reconnect",
+                            "Reconnect",
+                            ui,
+                        )
+                        .on_press(|s: &mut State, tx: &mut Tx| s.reconnect_fixture_controllers(tx)),
                     ),
             )
+            .child(el().w_full().h(1.0).fill(ui.p.separator))
             .child(
-                secondary_button("reset-fixture", "Reset fixture", ui)
-                    .on_press(|s: &mut State, tx: &mut Tx| s.reset_fixture(tx)),
+                row()
+                    .w_full()
+                    .center_y()
+                    .justify_between()
+                    .gap(12.0)
+                    .child(
+                        col()
+                            .grow(1.0)
+                            .shrink()
+                            .min_w(0.0)
+                            .gap(2.0)
+                            .child(
+                                text("Reset fixture state")
+                                    .font(BODY_MED)
+                                    .color(ui.p.text_primary),
+                            )
+                            .child(
+                                text("Restores default fixture packs, players, layout, server, overlays and failure flag.")
+                                    .font(CAPTION)
+                                    .color(ui.p.text_secondary)
+                                    .wrap(),
+                            ),
+                    )
+                    .child(
+                        secondary_button("dialog.settings.reset", "Reset fixture", ui)
+                            .on_press(|s: &mut State, tx: &mut Tx| s.reset_fixture(tx)),
+                    ),
             ),
     )
     .child(
-        text("M1 has no persisted settings and no filesystem root override yet. Native preferences, Prism root selection and the settings editor arrive in M2/M6.")
-            .font(SMALL)
-            .color(ui.p.faint)
+        text("M1.5 has no persisted settings and no filesystem root override. Native preferences and Prism root selection arrive in M2/M6.")
+            .font(CAPTION)
+            .color(ui.p.text_muted)
             .w_full()
             .wrap(),
     )
     .child(
-        row()
-            .w_full()
-            .justify_end()
-            .child(
-                secondary_button("settings-done", "Done", ui)
-                    .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),
-            ),
+        row().w_full().justify_end().child(
+            secondary_button("dialog.settings.done", "Done", ui)
+                .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),
+        ),
     );
-
     modal_backdrop("settings-backdrop", ui, dialog)
 }

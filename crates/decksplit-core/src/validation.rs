@@ -42,3 +42,64 @@ pub fn validate_server(address: &str) -> Result<(), String> {
         _ => Err(format!("Invalid server port '{port}'; expected 1-65535.")),
     }
 }
+
+/// Editable server draft. Editing never mutates committed lobby state until a valid apply.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerDraft {
+    text: String,
+}
+
+impl ServerDraft {
+    pub fn new(committed: &str) -> Self {
+        Self {
+            text: committed.to_owned(),
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn edit(&mut self, text: impl Into<String>) {
+        self.text = text.into();
+    }
+
+    pub fn set_lan(&mut self) {
+        self.text.clear();
+    }
+
+    pub fn validation(&self) -> Result<(), String> {
+        validate_server(&self.text)
+    }
+
+    pub fn can_apply(&self) -> bool {
+        self.validation().is_ok()
+    }
+
+    /// Trimmed committed value; empty means manual LAN.
+    pub fn applied_value(&self) -> Result<String, String> {
+        self.validation()?;
+        Ok(self.text.trim().to_owned())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_draft_applies_only_valid_values_and_lan_is_empty() {
+        let mut draft = ServerDraft::new("192.168.1.20:25565");
+        draft.edit("bad host");
+        assert!(!draft.can_apply());
+        assert!(draft.validation().is_err());
+        // Rejected apply does not rewrite the draft.
+        assert_eq!(draft.text(), "bad host");
+        draft.edit("  192.168.1.50:25565  ");
+        assert!(draft.can_apply());
+        assert_eq!(draft.applied_value().unwrap(), "192.168.1.50:25565");
+        draft.set_lan();
+        assert!(draft.can_apply());
+        assert_eq!(draft.applied_value().unwrap(), "");
+    }
+}

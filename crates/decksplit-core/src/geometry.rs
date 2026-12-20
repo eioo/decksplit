@@ -55,6 +55,82 @@ impl LayoutChoice {
     }
 }
 
+/// Fit a fixed source canvas into an available preview area while preserving aspect ratio.
+/// Coordinates are in logical points; the transform is display-only and never changes domain
+/// geometry.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewFit {
+    pub scale: f32,
+    pub origin_x: f32,
+    pub origin_y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl PreviewFit {
+    pub fn fit(source_w: u32, source_h: u32, available_w: f32, available_h: f32) -> Self {
+        if source_w == 0
+            || source_h == 0
+            || !available_w.is_finite()
+            || !available_h.is_finite()
+            || available_w <= 0.0
+            || available_h <= 0.0
+        {
+            return Self {
+                scale: 0.0,
+                origin_x: 0.0,
+                origin_y: 0.0,
+                width: 0.0,
+                height: 0.0,
+            };
+        }
+        let sw = source_w as f32;
+        let sh = source_h as f32;
+        let scale = (available_w / sw).min(available_h / sh);
+        let width = sw * scale;
+        let height = sh * scale;
+        Self {
+            scale,
+            origin_x: (available_w - width) / 2.0,
+            origin_y: (available_h - height) / 2.0,
+            width,
+            height,
+        }
+    }
+
+    /// Map one domain slot rectangle into preview space, preserving shared edges.
+    pub fn map_rect(&self, rect: SlotRect) -> PreviewRect {
+        let x = self.origin_x + rect.x as f32 * self.scale;
+        let y = self.origin_y + rect.y as f32 * self.scale;
+        let right = self.origin_x + (rect.x + rect.w) as f32 * self.scale;
+        let bottom = self.origin_y + (rect.y + rect.h) as f32 * self.scale;
+        PreviewRect {
+            x,
+            y,
+            w: (right - x).max(0.0),
+            h: (bottom - y).max(0.0),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewRect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl PreviewRect {
+    pub fn right(self) -> f32 {
+        self.x + self.w
+    }
+
+    pub fn bottom(self) -> f32 {
+        self.y + self.h
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SlotRect {
     pub x: i32,
@@ -329,5 +405,55 @@ mod tests {
             assert_eq!(four.len(), 4);
             assert_no_overlap(&four);
         }
+    }
+
+    #[test]
+    fn preview_fit_preserves_aspect_and_letterboxes() {
+        let fit = PreviewFit::fit(1280, 800, 472.0, 295.0);
+        assert!((fit.width - 472.0).abs() < 0.01);
+        assert!((fit.height - 295.0).abs() < 0.01);
+        assert_eq!((fit.origin_x, fit.origin_y), (0.0, 0.0));
+
+        // Tall available area: width limits, neutral vertical letterbox.
+        let tall = PreviewFit::fit(1280, 800, 400.0, 400.0);
+        assert!((tall.width - 400.0).abs() < 0.01);
+        assert!((tall.height - 250.0).abs() < 0.01);
+        assert!((tall.origin_y - 75.0).abs() < 0.01);
+        assert_eq!(tall.origin_x, 0.0);
+    }
+
+    #[test]
+    fn preview_maps_odd_and_split_geometry_bounded() {
+        for (w, h, slots, choice) in [
+            (1281, 801, 2, LayoutChoice::LeftRight),
+            (1279, 719, 2, LayoutChoice::TopBottom),
+            (801, 601, 3, LayoutChoice::Automatic),
+            (1919, 1079, 4, LayoutChoice::Automatic),
+        ] {
+            let fit = PreviewFit::fit(w, h, 360.0, 260.0);
+            assert!(fit.origin_x >= -0.001 && fit.origin_y >= -0.001);
+            assert!(fit.origin_x + fit.width <= 360.001);
+            assert!(fit.origin_y + fit.height <= 260.001);
+            let rects = compute_layout(w, h, slots, choice);
+            let mapped: Vec<_> = rects.iter().map(|r| fit.map_rect(*r)).collect();
+            for r in &mapped {
+                assert!(r.x >= -0.01 && r.y >= -0.01);
+                assert!(r.right() <= 360.01 && r.bottom() <= 260.01);
+                assert!(r.w >= 0.0 && r.h >= 0.0);
+            }
+            // Shared edges have the same mapped coordinate and overlap along the boundary.
+            for a in &mapped {
+                for b in &mapped {
+                    if a != b && (a.right() - b.x).abs() < 0.001 {
+                        assert!(a.bottom().min(b.bottom()) - a.y.max(b.y) >= -0.001);
+                    }
+                    if a != b && (a.bottom() - b.y).abs() < 0.001 {
+                        assert!(a.right().min(b.right()) - a.x.max(b.x) >= -0.001);
+                    }
+                }
+            }
+        }
+        let zero = PreviewFit::fit(1280, 800, 0.0, 200.0);
+        assert_eq!(zero.scale, 0.0);
     }
 }
