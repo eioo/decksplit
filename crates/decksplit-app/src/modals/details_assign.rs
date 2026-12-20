@@ -31,6 +31,7 @@ pub(super) fn assign_view(s: &State, ui: &Ui) -> El {
     };
 
     let captured = flow.captured.clone();
+    let live = s.controllers.live();
     let player_name = assignment_player_name(s);
     let controllers: Vec<_> = s
         .lobby
@@ -51,15 +52,23 @@ pub(super) fn assign_view(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text(format!("Choose the controller for {player_name}"))
-            .key("dialog.player_details.assign_instruction")
-            .font(BODY_MED)
-            .color(ui.p.text_primary)
-            .w_full()
-            .wrap(),
-    )
-    .child(
-        text("Fixture simulation: each row below stands in for one deliberate button press. Live controller capture arrives in M3; ambiguous controllers are never chosen automatically.")
+        text(if live {
+            format!("Press a button on the controller for {player_name}")
+        } else {
+            format!("Choose the controller for {player_name}")
+        })
+        .key("dialog.player_details.assign_instruction")
+        .font(BODY_MED)
+        .color(ui.p.text_primary)
+        .w_full()
+        .wrap(),
+    );
+    dialog = dialog.child(
+        text(if live {
+            "Live capture listens read-only to connected controller buttons. Held buttons and repeats are ignored; release after capture, then Confirm. Ambiguous controllers are never chosen automatically."
+        } else {
+            "Fixture simulation: each row below stands in for one deliberate button press. Ambiguous controllers are never chosen automatically."
+        })
             .font(CAPTION)
             .color(ui.p.text_secondary)
             .w_full()
@@ -79,90 +88,126 @@ pub(super) fn assign_view(s: &State, ui: &Ui) -> El {
             None => String::new(),
         };
         let conflict = owner.is_some_and(|o| o != player_name);
-        let mut button = focusable(
-            format!("dialog.player_details.capture:{}", controller.live_id),
-            format!("Simulate a button press on {}", controller.name),
-            ui,
-        )
-        .w_full()
-        .px(12.0)
-        .py(10.0)
-        .gap(10.0)
-        .center_y()
-        .radius(10.0)
-        .fill(ui.p.surface_raised)
-        .border(
-            if is_captured { 1.5 } else { 1.0 },
-            if is_captured {
-                ui.p.selection_border
-            } else {
-                ui.p.separator
-            },
-        )
-        .hover_fill(ui.p.surface_hover)
-        .press_fill(ui.p.surface_pressed)
-        .on_press(move |s: &mut State, tx: &mut Tx| s.capture_controller(&live_id, tx))
-        .child(
-            el().size(34.0, 34.0)
-                .center()
-                .radius(17.0)
-                .fill(ui.p.surface)
-                .child(icon(&icons::CONTROLLER, 18.0, ui.p.text_secondary)),
-        )
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .gap(1.0)
-                .child(
-                    text(controller.name.clone())
-                        .font(BODY_MED)
-                        .color(ui.p.text_primary)
-                        .truncate(),
-                )
-                .child(
-                    text(format!("{}{}", controller.identity_kind, owner_text))
-                        .font(CAPTION)
-                        .color(if conflict {
-                            ui.p.warning
-                        } else {
-                            ui.p.text_secondary
-                        })
-                        .truncate(),
-                ),
-        )
-        .child(if is_captured {
-            row()
-                .gap(5.0)
-                .center_y()
-                .child(icon(&icons::CHECK, 16.0, ui.p.selection_border))
-                .child(
-                    text("Captured")
-                        .font(CAPTION_MED)
-                        .color(ui.p.selection_border),
-                )
-        } else {
-            row().child(
-                text("Simulate press")
-                    .font(CAPTION_MED)
-                    .color(ui.p.text_secondary),
+        let key = if live {
+            format!(
+                "dialog.player_details.live_controller:{}",
+                controller.live_id
             )
-        });
-        if captured.is_none() && index == 0 {
-            button = button.autofocus();
+        } else {
+            format!("dialog.player_details.capture:{}", controller.live_id)
+        };
+        let label = if live {
+            format!(
+                "{} — {}{}",
+                controller.name, controller.identity_kind, owner_text
+            )
+        } else {
+            format!("Simulate a button press on {}", controller.name)
+        };
+        let base = if live {
+            el().key(key).role("status").label(label)
+        } else {
+            focusable(key, label, ui)
+        };
+        let mut row_el = base
+            .w_full()
+            .px(12.0)
+            .py(10.0)
+            .gap(10.0)
+            .center_y()
+            .radius(10.0)
+            .fill(ui.p.surface_raised)
+            .border(
+                if is_captured { 1.5 } else { 1.0 },
+                if is_captured {
+                    ui.p.selection_border
+                } else {
+                    ui.p.separator
+                },
+            );
+        if !live {
+            row_el = row_el
+                .hover_fill(ui.p.surface_hover)
+                .press_fill(ui.p.surface_pressed)
+                .on_press(move |s: &mut State, tx: &mut Tx| s.capture_controller(&live_id, tx));
         }
-        list = list.child(button);
+        row_el = row_el
+            .child(
+                el().size(34.0, 34.0)
+                    .center()
+                    .radius(17.0)
+                    .fill(ui.p.surface)
+                    .child(icon(&icons::CONTROLLER, 18.0, ui.p.text_secondary)),
+            )
+            .child(
+                col()
+                    .grow(1.0)
+                    .shrink()
+                    .min_w(0.0)
+                    .gap(1.0)
+                    .child(
+                        text(controller.name.clone())
+                            .font(BODY_MED)
+                            .color(ui.p.text_primary)
+                            .truncate(),
+                    )
+                    .child(
+                        text(format!("{}{}", controller.identity_kind, owner_text))
+                            .font(CAPTION)
+                            .color(if conflict {
+                                ui.p.warning
+                            } else {
+                                ui.p.text_secondary
+                            })
+                            .truncate(),
+                    ),
+            )
+            .child(if is_captured {
+                row()
+                    .gap(5.0)
+                    .center_y()
+                    .child(icon(&icons::CHECK, 16.0, ui.p.selection_border))
+                    .child(
+                        text("Captured")
+                            .font(CAPTION_MED)
+                            .color(ui.p.selection_border),
+                    )
+            } else {
+                row().child(
+                    text(if live { "Listening" } else { "Simulate press" })
+                        .font(CAPTION_MED)
+                        .color(ui.p.text_secondary),
+                )
+            });
+        if !live && captured.is_none() && index == 0 {
+            row_el = row_el.autofocus();
+        }
+        list = list.child(row_el);
     }
     if controllers.is_empty() {
         list = list.child(
-            text("No connected controllers. Go back and reconnect a fixture controller in Settings first.")
+            text(if live {
+                "No connected controllers yet. Connect a controller or check Settings → Controllers."
+            } else {
+                "No connected controllers. Go back and reconnect a fixture controller in Settings first."
+            })
                 .font(CAPTION)
                 .color(ui.p.warning)
                 .wrap(),
         );
     }
     dialog = dialog.child(list);
+    if live && captured.is_none() {
+        dialog = dialog.child(
+            text("Waiting for a button press on any connected controller… Press Esc or Back to cancel.")
+                .key("dialog.player_details.capture_waiting")
+                .role("status")
+                .font(CAPTION)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
+        );
+    }
 
     if let Some(capture) = &captured {
         let conflict = capture
@@ -240,10 +285,14 @@ pub(super) fn assign_view(s: &State, ui: &Ui) -> El {
         .is_some_and(|other| other != "Player");
     let has_capture = captured.is_some();
 
-    let mut buttons = row().w_full().justify_end().gap(8.0).child(
-        secondary_button("dialog.player_details.assign_cancel", "Back", ui)
-            .on_press(|s: &mut State, tx: &mut Tx| s.cancel_assignment_subview(tx)),
-    );
+    let back = secondary_button("dialog.player_details.assign_cancel", "Back", ui)
+        .on_press(|s: &mut State, tx: &mut Tx| s.cancel_assignment_subview(tx));
+    let back = if live && !has_capture {
+        back.autofocus()
+    } else {
+        back
+    };
+    let mut buttons = row().w_full().justify_end().gap(8.0).child(back);
     if has_conflict {
         buttons = buttons
             .child(

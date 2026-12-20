@@ -129,6 +129,13 @@ pub fn footer(s: &State, ui: &Ui) -> El {
             )
     };
 
+    let keyboard_hint = "Tab / arrows move · Enter select · Esc back";
+    let controller_hint = if s.controllers.live() && s.controllers.connected > 0 {
+        "D-pad / left stick move · A select · B back · X refresh · "
+    } else {
+        ""
+    };
+    let controls_hint = format!("{controller_hint}{keyboard_hint}");
     let mut status_col = col()
         .grow(1.0)
         .shrink()
@@ -155,7 +162,8 @@ pub fn footer(s: &State, ui: &Ui) -> El {
             );
             if ui.comfortable() {
                 status_col = status_col.child(
-                    text("Tab / arrows move · Enter select · Esc back")
+                    text(controls_hint.clone())
+                        .key("footer-controls-hint")
                         .font(CAPTION)
                         .color(ui.p.text_muted)
                         .truncate(),
@@ -169,12 +177,13 @@ pub fn footer(s: &State, ui: &Ui) -> El {
                 )
             } else {
                 format!(
-                    "{active} player{} · {layout_label} · Tab / arrows move · Enter select · Esc back",
+                    "{active} player{} · {layout_label} · {controls_hint}",
                     if active == 1 { "" } else { "s" }
                 )
             };
             status_col = status_col.child(
                 text(hint)
+                    .key("footer-controls-hint")
                     .font(CAPTION)
                     .color(ui.p.text_secondary)
                     .truncate(),

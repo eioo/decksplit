@@ -173,6 +173,24 @@ fn validates_aliases_servers_ids_and_bindings() {
         save_preferences(root, &duplicate_binding),
         Err(PrefsError::Invalid(_))
     ));
+
+    // The same fingerprint on two players loads and surfaces a matching conflict in core.
+    let mut shared_binding = sample_prefs();
+    shared_binding.players.push(NativePlayer {
+        id: "player-alina".into(),
+        display_name: "Alina".into(),
+        offline_alias: "Alina".into(),
+    });
+    shared_binding
+        .controller_bindings
+        .push(NativeControllerBinding {
+            fingerprint_kind: "serial".into(),
+            fingerprint: "opaque".into(),
+            player_id: "player-alina".into(),
+            label: "Shared controller".into(),
+        });
+    save_preferences(root, &shared_binding).unwrap();
+    assert_eq!(load_preferences(root).unwrap(), Some(shared_binding));
 }
 
 #[test]

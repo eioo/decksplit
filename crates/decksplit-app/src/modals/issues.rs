@@ -176,12 +176,30 @@ pub(super) fn issues_modal(s: &State, ui: &Ui) -> El {
                 .color(ui.p.text_muted)
                 .w_full()
                 .wrap(),
+            )
+            .child(
+                text(format!(
+                    "Controllers: {} · {} connected · {} remembered · {} ignored virtual",
+                    s.controllers.source.label(),
+                    s.controllers.connected,
+                    s.lobby
+                        .bindings
+                        .iter()
+                        .filter(|binding| binding.persistent)
+                        .count(),
+                    s.controllers.ignored_virtual
+                ))
+                .key("issues-controllers")
+                .font(MONO)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
             );
     }
     let note = if s.catalog.live_ui() {
-        "M2 read-only catalog: Prism metadata and legacy v4 state are never modified; no game launch occurs. Play remains a fixture simulation."
+        "M3 read-only catalog and controllers: Prism metadata, devices, input and legacy v4 state are never modified or grabbed; no game launch occurs. Play remains a fixture simulation."
     } else {
-        "Fixture only: validation is the same pure core policy used by Play; no launch, device capture or Prism access occurs."
+        "Fixture only: validation is the same pure core policy used by Play; no launch, real device capture or Prism access occurs."
     };
     details = details.child(
         text(note)

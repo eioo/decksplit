@@ -1,6 +1,7 @@
 //! Settings entry menu plus fixture settings dialog (logs/about live behind the menu).
 
 use crate::catalog::CatalogTone;
+use crate::modals::controllers_card::controllers_card;
 use crate::modals::{dialog_shell, modal_backdrop};
 use crate::model::{Overlay, State};
 use crate::theme::icons;
@@ -103,7 +104,7 @@ pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
             .child(menu_item(
                 "dialog.settings_menu.about",
                 "About DeckSplit",
-                "M2 milestone, toolkit pin and safety notes",
+                "M3 milestone, toolkit pin and safety notes",
                 &icons::INFO,
                 Overlay::About,
                 false,
@@ -274,59 +275,78 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
                         .min_w(0.0)
                         .gap(2.0)
                         .child(
-                            text("Reconnect offline fixture controllers")
+                            text(if s.controllers.live() {
+                                "Rescan controllers now"
+                            } else {
+                                "Reconnect offline fixture controllers"
+                            })
                                 .font(BODY_MED)
                                 .color(ui.p.text_primary),
                         )
                         .child(
-                            text("Simulated hotplug: reconnects fixture controllers that are currently offline. No device access.")
+                            text(if s.controllers.live() {
+                                "Ask the background worker to refresh its read-only controller snapshot. Hotplug is also detected automatically; no input is grabbed."
+                            } else {
+                                "Simulated hotplug: reconnects fixture controllers that are currently offline. No device access."
+                            })
                                 .font(CAPTION)
                                 .color(ui.p.text_secondary)
                                 .wrap(),
                         ),
                 )
                 .child(
-                    secondary_button("dialog.settings.reconnect", "Reconnect", ui).on_press(
-                        |s: &mut State, tx: &mut Tx| s.reconnect_fixture_controllers(tx),
-                    ),
-                ),
-        )
-        .child(el().w_full().h(1.0).fill(ui.p.separator))
-        .child(
-            row()
-                .w_full()
-                .center_y()
-                .justify_between()
-                .gap(12.0)
-                .child(
-                    col()
-                        .grow(1.0)
-                        .shrink()
-                        .min_w(0.0)
-                        .gap(2.0)
-                        .child(
-                            text("Reset fixture state")
-                                .font(BODY_MED)
-                                .color(ui.p.text_primary),
-                        )
-                        .child(
-                            text("Restores default fixture packs, players, layout, server, overlays and failure flag.")
-                                .font(CAPTION)
-                                .color(ui.p.text_secondary)
-                                .wrap(),
-                        ),
-                )
-                .child(
-                    secondary_button("dialog.settings.reset", "Reset fixture", ui)
-                        .on_press(|s: &mut State, tx: &mut Tx| s.reset_fixture(tx)),
+                    secondary_button(
+                        "dialog.settings.reconnect",
+                        if s.controllers.live() {
+                            "Rescan"
+                        } else {
+                            "Reconnect"
+                        },
+                        ui,
+                    )
+                    .on_press(|s: &mut State, tx: &mut Tx| s.reconnect_fixture_controllers(tx)),
                 ),
         );
+    let mut tools_card = tools_card;
+    if !s.controllers.live() {
+        tools_card = tools_card
+            .child(el().w_full().h(1.0).fill(ui.p.separator))
+            .child(
+                row()
+                    .w_full()
+                    .center_y()
+                    .justify_between()
+                    .gap(12.0)
+                    .child(
+                        col()
+                            .grow(1.0)
+                            .shrink()
+                            .min_w(0.0)
+                            .gap(2.0)
+                            .child(
+                                text("Reset fixture state")
+                                    .font(BODY_MED)
+                                    .color(ui.p.text_primary),
+                            )
+                            .child(
+                                text("Restores default fixture packs, players, layout, server, overlays and failure flag.")
+                                    .font(CAPTION)
+                                    .color(ui.p.text_secondary)
+                                    .wrap(),
+                            ),
+                    )
+                    .child(
+                        secondary_button("dialog.settings.reset", "Reset fixture", ui)
+                            .on_press(|s: &mut State, tx: &mut Tx| s.reset_fixture(tx)),
+                    ),
+            );
+    }
 
     let live_ui = s.catalog.live_ui();
     let note = if live_ui {
-        "Native preferences are stored in decksplit-native.json (schema 1), separate from legacy decksplit-v4.json; invalid or newer-schema files are reported and never overwritten. No Minecraft launch occurs."
+        "Native preferences (players, opaque controller fingerprints and friendly labels) are stored in decksplit-native.json (schema 1), separate from legacy decksplit-v4.json; invalid or newer-schema files are reported and never overwritten. No Minecraft launch occurs."
     } else {
-        "Fixture mode never reads or writes native preferences. Live mode stores decksplit-native.json separately from legacy v4 state; Play remains a fixture simulation in M2."
+        "Fixture mode never reads or writes native preferences and never accesses real devices. Live mode stores decksplit-native.json separately from legacy v4 state; Play remains a fixture simulation in M3."
     };
     let note_el = text(note)
         .font(CAPTION)
@@ -344,20 +364,40 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
         ui,
     );
     if live_ui {
-        let mut content = col().w_full().gap(12.0).child(catalog_settings_card(s, ui));
+        let mut content = col()
+            .w_full()
+            .gap(12.0)
+            .child(controllers_card(s, ui))
+            .child(catalog_settings_card(s, ui));
         content = content.child(tools_label).child(tools_card).child(note_el);
         dialog = dialog.child(
             col()
                 .key("settings-body-scroll")
                 .w_full()
-                .max_h(if ui.compact() { 360.0 } else { 540.0 })
+                .max_h(if ui.compact() { 330.0 } else { 500.0 })
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
                 .child(content),
         );
     } else {
-        dialog = dialog.child(tools_label).child(tools_card).child(note_el);
+        let content = col()
+            .w_full()
+            .gap(12.0)
+            .child(controllers_card(s, ui))
+            .child(tools_label)
+            .child(tools_card)
+            .child(note_el);
+        dialog = dialog.child(
+            col()
+                .key("settings-body-scroll")
+                .w_full()
+                .max_h(if ui.compact() { 330.0 } else { 500.0 })
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(content),
+        );
     }
     let dialog = dialog.child(
         row().w_full().justify_end().child(

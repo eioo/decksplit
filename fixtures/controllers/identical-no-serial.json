@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "Two identical Xbox controllers with no reliable identity",
+  "devices": [
+    {
+      "node": "event1",
+      "parent": "usb-a",
+      "name": "Xbox Wireless Controller",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110"
+    },
+    {
+      "node": "event2",
+      "parent": "usb-b",
+      "name": "Xbox Wireless Controller",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110"
+    }
+  ]
+}

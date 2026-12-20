@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "Bluetooth controller with stable MAC-like identity hashed as unique",
+  "devices": [
+    {
+      "node": "event50",
+      "parent": "bt-nintendo",
+      "name": "Switch Pro Controller",
+      "bus": "0005",
+      "vendor": "057e",
+      "product": "2009",
+      "version": "0112",
+      "uniq": "AA:BB:CC:DD:EE:01"
+    }
+  ]
+}

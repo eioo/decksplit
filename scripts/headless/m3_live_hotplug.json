@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "settings",
+      "hold": 0.05,
+      "t": 3.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings_menu.logs",
+      "hold": 0.05,
+      "t": 3.4
+    },
+    {
+      "t": 3.9,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

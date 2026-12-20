@@ -42,6 +42,8 @@ pub struct ControllerBinding {
     pub key: String,
     pub player_id: String,
     pub persistent: bool,
+    /// Friendly controller label remembered for disconnected diagnostics; never a raw ID.
+    pub label: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

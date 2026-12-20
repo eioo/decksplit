@@ -348,3 +348,139 @@ hardware validation remains pending.
 - **Next smallest task:** stop for user review of M2; next milestone M3 real controller
   discovery/remembered assignment (no game launch), or first perform the pending read-only check on
   the user's Deck with a copy of their real Prism root.
+
+## M3 — 2026-12-20 / live controller discovery, remembered assignments and navigation
+
+- **Status:** complete for the host-verifiable M3 scope (read-only Linux controller discovery,
+  opaque fingerprint matching, remembered preference sync, app-level controller navigation and
+  replay/hotplug coverage). No physical Steam Deck or real external controller was available, so
+  real Deck built-in + external discovery, physical hotplug timing, real evdev capture/navigation
+  and "no input leaking during capture" remain pending hardware validation. No game launch or
+  device grab/permission/global input change was added.
+- **Commit(s) / Rune pin:** M3 changes on top of M2 `33b2b73`; Rune pin unchanged at
+  `711cf8162f4dd167c7c3a6d05b51ddc24c245e5d`. No framework switch or system/global config change.
+  Added workspace crate `decksplit-platform` using only std plus cached `libc 0.2` (read-only
+  nonblocking evdev fcntl) and existing `serde`/`serde_json`.
+- **Implemented:**
+  - New `crates/decksplit-platform` crate: read-only Linux sysfs discovery with bounded,
+    symlink/escape-safe metadata reads; grouping by canonical physical parent with gamepad primary
+    selection, keyboard/mouse/hidraw/js sibling collection; virtual/uinput/BUS_VIRTUAL and Steam
+    Input duplicate classification (built-in Steam Deck controller stays distinct); pure SHA-256
+    domain `decksplit-controller-v1` fingerprints — `uniq` to `serial`/`Unique serial` or
+    MAC-like `unique`/`Bluetooth identity` at confidence 100, `phys` fallback to `port`/`USB port +
+    model` at confidence 60, no reliable identity to `identity: None` plus weak opaque `model_hint`
+    that is never auto-bound; labeled replay fixture loader (7 fixtures under
+    `fixtures/controllers/`) and read-only nonblocking evdev decoder/reader with hat/axis/button
+    handling and no grabs, permission changes or global key injection.
+  - Core M3 additions: pure `controller_nav` state machine (deadzone 0.55, repeat delay 0.40 s,
+    interval 0.14 s, new-press edge detection, FocusNext/FocusPrevious/Confirm/Back/Refresh);
+    matching confidence/attention helpers (`Reliable`, `PortFallback`, `SessionOnly`, `Ambiguous`,
+    `Conflict`, `Disconnected`, `NoController`); conflict never shares one controller across
+    players; port-fallback warning; friendly stored binding `label` for disconnected controllers;
+    exact binding-key split/round-trip helpers. Existing M0–M2 fixture behavior and tests preserved.
+  - Native preferences schema 1 extended for remembered identity: `players` and
+    `controller_bindings` (`fingerprint_kind`, opaque `fingerprint`, `player_id`, friendly `label`)
+    round-trip atomically at mode `0600`; validation still rejects exact duplicate
+    `(kind, fingerprint, player)` triples and allows the same fingerprint to be stored for two
+    players so core surfaces `Conflict` rather than silently sharing input; invalid/future prefs
+    remain protected and never overwritten.
+  - App controller runtime split into `controller_worker.rs` (background discovery/replay/input
+    worker, inbox and Waker wakeups; host/evdev scans every 200 ms, replay reload every 80 ms) and
+    `controller_runtime.rs` (snapshot reconciliation, live prefs, capture/nav dispatch). Virtual and
+    Steam Input duplicate controllers are ignored with an opaque log note, never given a second
+    slot; connect/disconnect/re-match/discovery-issue events are logged with friendly labels only
+    (never raw serials, MACs or device paths). Live prefs are applied once on first result; missing
+    prefs keeps default sample players but clears bindings; live assign/unassign/add-player persist
+    players and bindings. Live Assign waits for a deliberate new button press on a connected
+    physical controller; held/repeat/release events are ignored for capture/navigation and buttons
+    stay suppressed until release; tapping a live status row cannot fake capture. Fixture capture
+    rows remain clickable fixture stand-ins. App-level navigation maps controller actions to Rune
+    focus APIs and semantic Enter activation, never OS-level key injection.
+  - Live UI/docs/scenes: Settings controllers card with source/summary/items/issues and live
+    Rescan; footer controller hint only in live mode with connected controllers; live header
+    states controllers are read-only/live; Issues includes controller summary and discovery
+    diagnostics; Join/details/About/Logs wording updated for M3; three new synthetic scenes
+    `controller-conflict`, `controller-port`, `controllers-virtual`. CLI accepts
+    `--controllers-fixture PATH`, `--controllers-fixture=PATH` or `DECKSPLIT_CONTROLLERS_FIXTURE`
+    to replay controller fixtures; without one, live mode uses read-only host sysfs/evdev. Fixture
+    scenes still perform no device/file I/O.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo test --workspace --locked` → **76 passed**: 7 app unit tests (stale catalog generation;
+    replay hotplug/reorder/reconnect; virtual/ambiguous filtering; port fallback/conflict;
+    live prefs round-trip without raw serial; live capture held/repeat suppression; nav back/refresh
+    precedence); 17 `decksplit-core` unit tests; 20 core `tests/state.rs` integration tests; 5 core
+    `tests/matching.rs` tests; 6 `decksplit-platform` unit tests (SHA-256 vectors, input decode/hat/
+    axes, fixture validation, sysfs grouping/path safety); 5 platform `tests/replay.rs` fixture
+    tests; 16 `decksplit-prism` tests (7 catalog, 6 preferences, 3 root).
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo build -p decksplit-app --locked` and `cargo build --release --locked` → debug and release
+    builds succeeded; debug binary used for headless evidence as before.
+  - `./target/debug/decksplit-app --list-scenes` → **41** scenes (28 fixture + 10 catalog + 3 M3
+    controller scenes: `controller-conflict`, `controller-port`, `controllers-virtual`).
+  - `python3 scripts/headless/scenes.py` → **126/126 scene artifacts** rendered at scale 1
+    (41 scenes × {1280×800, 1280×720, 800×600} + default/four-players/left-right at 1920×1080); PNG
+    dimensions, tree viewport and `scale == 1.0` verified.
+  - `python3 scripts/headless/run.py` → **83/83 scripted headless checks passed**: 66 fixture/
+    synthetic checks (all 62 M2 fixture/catalog cases preserved plus `controller_conflict` at
+    1280×800/800×600, `controller_port`, `controllers_virtual`) + 17 live `--root` cases. All live
+    cases use temporary copies of `fixtures/prism-root` and replay JSON (repository fixture digests
+    are checked unchanged before/after); fixture-mode preseeded `decksplit-native.json` files use
+    opaque hashed fingerprints (mode `0600`). New M3 live cases verify: Settings controller card/
+    source/summary/owners; hotplug reorder (rewriting temp replay to reordered event41/42, an empty
+    snapshot, then reordered again) with disconnect/re-match/connect logs and two remembered
+    connected players; conflicting stored bindings for one fingerprint surface two conflicts/blocks
+    and persist untouched; port-fallback remembered binding warns instead of blocking and stores
+    kind/fingerprint without raw USB path; virtual duplicate is ignored in Settings and logged,
+    physical controller stays single; ambiguous identity-less controllers stay unassigned and are
+    never persisted; live Assign waiting dialog stays non-pressable status rows with safe Back
+    focus and does not persist a binding on row tap. Existing M2 live checks preserved (ready scan,
+    picker, per-pack prefs switch, refresh, Open Prism success/failure, invalid prefs protection,
+    missing root blocked, legacy v4/harmless executable untouched). Invalid prefs now leave
+    controllers unbound, so Play is blocked by "Assign at least one connected controller" while
+    catalog use remains available (verifier updated).
+- **Screenshot/tree artifacts:** Generated (gitignored) under `artifacts/m3/final/`:
+  - `artifacts/m3/final/scenes/screenshots/<scene>-<size>.png` and `trees/<scene>-<size>.json` +
+    `scenes-manifest.json` (126).
+  - `artifacts/m3/final/scripts/<case>-<size>.png` / `.json` + `manifest.json` (83), including
+    `live_ready-1280x800.*`, `live_settings_controllers-1280x800.*`,
+    `live_hotplug_reorder-1280x800.*`, `live_conflict_preseed-1280x800.*`,
+    `live_port_fallback-1280x800.*`, `live_virtual_settings-1280x800.*`,
+    `live_virtual_logs-1280x800.*`, `live_ambiguous-1280x800.*`,
+    `live_assign_waiting-1280x800.*`.
+  - Visually inspected representative new M3 states at 1280×800: `controller-conflict`,
+    `controllers-virtual` (Settings card with 1 ignored virtual), `live_settings_controllers` and
+    `live_assign_waiting` (waiting status rows, safe Back, no capture result); checked compact
+    800×600 trees for conflict/port/virtual settings wrapping.
+- **Actual hardware tests (or pending):** not performed (no physical Steam Deck or real external
+  controller available). Pending hardware validation: real Steam Deck built-in controller plus
+  external controller discovery/grouping, sysfs hotplug/event-node reorder on reconnect, real
+  read-only evdev button/stick/hat navigation and deliberate capture, release/repeat suppression
+  and no input leaking into other app actions, and restart restoring remembered assignments. No
+  device grabs, permission changes, udev/system config or global key injection were added. No
+  Minecraft/Java/Gamescope/Bubblewrap launch or legacy v4 mutation.
+- **Decisions/deviations:** Chose dependency-free SHA-256 plus domain versioning and fixed evidence
+  confidence (serial/unique 100, port 60) over storing raw identifiers; persisted only opaque
+  fingerprints and friendly labels. Virtual/Steam Input duplicates are filtered from slots and
+  logged, while the built-in Steam Deck controller stays physical. Identity-less controllers are
+  never auto-bound or persisted. Replay worker polling is intentionally simple (reload every 80 ms,
+  compare scan every 200 ms) and replay fixtures carry metadata only; headless scripts therefore
+  verify live discovery/reconciliation/waiting dialog, while held/repeat capture and nav state
+  transitions are covered by pure/app unit tests. `controller_runtime.rs` was split into worker
+  and reconciliation modules (442/242 lines, both under 500). Invalid prefs clear bindings by
+  design rather than retaining fixture bindings, so Play is blocked by missing controller
+  assignment (not by the prefs warning itself).
+- **Known flaws / limitations:** No physical Deck/controller validation yet; real evdev input
+  mapping is limited to basic D-pad/left-stick/A/B/X buttons and hat/axis decoding (no remapping
+  or full controller glyphs); live capture/navigation cannot be injected through the Rune replay
+  fixture format (unit-tested instead); virtual detection uses bus/name/heuristic plus overrides;
+  release binary still lacks Rune headless tooling flags (debug used for evidence); upstream
+  `ref/rune` workspace hello remains environment-blocked as recorded in M0; Play remains fixture
+  simulation and no runtime isolation or game launch exists until M4/M5.
+- **Confirmation:** Read-only sysfs/evdev discovery and input, opaque local hashed fingerprints,
+  native preferences schema 1 updates and app-level semantic navigation only. Prism metadata,
+  legacy `decksplit-v4.json`, `ref/` and repository fixtures were not modified; live runs/headless
+  checks use temporary root and controller fixture copies; generated artifacts stay ignored.
+- **Next smallest task:** stop for user review of M3. Before or alongside M4 runtime work, run the
+  pending physical Steam Deck controller validation (built-in + external controller discover/
+  assign, restart/reorder restore, capture with release and no input leakage).

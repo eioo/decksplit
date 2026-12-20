@@ -75,6 +75,8 @@ observations.
 
 **Exit gate:** two actual controllers recognized and assigned, app restart/reconnect in different order restores reliable assignments; ambiguous devices require confirmation; no physical input leaking into other app actions during capture; no Minecraft process spawned.
 
+**Implementation status (2026-12-20):** host-verifiable M3 scope implemented and verified with `decksplit-platform` read-only sysfs/evdev discovery/replay, SHA-256 opaque fingerprints, grouping/virtual duplicate filtering, pure controller navigation/matching, persisted players/bindings in `decksplit-native.json` schema 1, live reconciliation and deliberate capture waiting, synthetic controller scenes and 17 live headless cases (see `docs/PROGRESS.md`). Actual Steam Deck built-in + external controller discovery/hotplug/capture/navigation and input-leak hardware validation remain pending because no physical Deck/controller hardware was available; no game launch, grab, permission or global input change was added.
+
 ## M4 — runtime extraction and harmless isolation test
 
 **Deliverable:** CLI/adapter can start two isolated test programs using the pinned PartyDeck runtime, independently of Rune.

@@ -48,7 +48,7 @@ pub(super) fn logs_modal(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text("In-memory event log for fixture and catalog actions. No process logs, device data or account data are read or written.")
+        text("In-memory event log for fixture, catalog and controller actions. Opaque controller events are logged without raw serials, MACs or device identifiers; no process, account or secret data is read or written.")
             .font(CAPTION)
             .color(ui.p.text_secondary)
             .wrap(),
@@ -117,7 +117,7 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         .border(1.0, ui.p.separator)
         .child(info_row(
             "Milestone",
-            "M2 — read-only Prism catalog and atomic native preferences (no game launch)",
+            "M3 — live controller discovery, remembered assignments and controller navigation (no game launch)",
             ui,
         ))
         .child(info_row(
@@ -127,7 +127,7 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         ))
         .child(info_row(
             "State / tests",
-            "decksplit-core pure reducer, validation, geometry and fixtures; decksplit-prism read-only catalog, root safety and native preferences",
+            "decksplit-core pure reducer, validation, geometry, controller navigation and matching; decksplit-prism read-only catalog and native preferences; decksplit-platform read-only sysfs/evdev discovery, hashing and replay fixtures",
             ui,
         ))
         .child(info_row(
@@ -146,8 +146,13 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
             ui,
         ))
         .child(info_row(
+            "Controllers",
+            "Live Linux sysfs discovery and read-only nonblocking evdev input without grabs or permission changes. Virtual/Steam Input duplicates are ignored; serial/unique or port evidence is stored only as opaque local SHA-256 fingerprints. Fixture replay covers hotplug and reorder on the host; physical Deck hardware validation is pending.",
+            ui,
+        ))
+        .child(info_row(
             "Runtime",
-            "No Gamescope, Bubblewrap, input masking or Minecraft process is started (runtime work is M4/M5).",
+            "No Gamescope, Bubblewrap, input masking, global key injection or Minecraft process is started (runtime work is M4/M5).",
             ui,
         ))
         .child(info_row(
@@ -175,7 +180,7 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text("An original native Rust + Rune lobby for local Minecraft Java split-screen on Steam Deck. M2 reads the managed Prism catalog read-only and persists harmless native preferences; game launch remains simulated.")
+        text("An original native Rust + Rune lobby for local Minecraft Java split-screen on Steam Deck. M3 reads the managed Prism catalog and controllers read-only, remembers opaque controller assignments in native preferences and adds app-level controller navigation; game launch remains simulated.")
             .font(BODY_MED)
             .color(ui.p.text_primary)
             .w_full()

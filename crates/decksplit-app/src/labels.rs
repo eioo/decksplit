@@ -90,6 +90,14 @@ pub fn fatal_validation_summary(state: &State) -> (Vec<String>, Vec<String>, Vec
             warnings.push(warning);
         }
     }
+    if state.controllers.live() {
+        for issue in &state.controllers.issues {
+            diagnostics.push(format!("Controllers: {}", issue.message));
+        }
+        if let Some(error) = &state.controllers.last_error {
+            diagnostics.push(format!("Controller snapshot: {error}"));
+        }
+    }
     if state.catalog.live_ui() {
         if let Some(blocker) = state.catalog.failing_blocker() {
             blockers.retain(|item| {

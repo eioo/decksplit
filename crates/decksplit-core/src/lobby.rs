@@ -65,6 +65,7 @@ impl LobbyState {
                     key: b.key,
                     player_id: b.player_id,
                     persistent: b.persistent,
+                    label: b.label,
                 })
                 .collect(),
             layout: raw.layout,
@@ -225,8 +226,13 @@ impl LobbyState {
         // A persistent binding whose controller is not in the current fixture/device list is
         // still remembered as disconnected.
         if let Some(binding) = persistent_bound.first() {
+            let name = if binding.label.trim().is_empty() {
+                "Remembered controller".to_string()
+            } else {
+                binding.label.clone()
+            };
             return PlayerControllerStatus::Disconnected {
-                name: "Remembered controller".into(),
+                name,
                 identity_kind: binding.key.split(':').next().unwrap_or("identity").into(),
             };
         }
@@ -358,6 +364,19 @@ impl LobbyState {
                 "A controller without a reliable serial is assigned for this session only; it will ask again after reconnect."
                     .into(),
             );
+        }
+        for slot in &slots {
+            let port_fallback = self
+                .controllers
+                .iter()
+                .find(|c| c.live_id == slot.controller_live_id)
+                .is_some_and(|c| c.identity_kind.to_ascii_lowercase().contains("port"));
+            if port_fallback {
+                warnings.push(format!(
+                    "{}'s controller is remembered by a lower-confidence USB port + model fallback; moving it to another port may require reassignment.",
+                    slot.display_name
+                ));
+            }
         }
         let ambiguous = self.ambiguous_controllers().len();
         if ambiguous > 0 {

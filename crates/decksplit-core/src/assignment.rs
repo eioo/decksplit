@@ -83,6 +83,7 @@ impl LobbyState {
             key,
             player_id,
             persistent,
+            label: controller.name.clone(),
         });
         self.assignment = None;
         self.last_validation = None;

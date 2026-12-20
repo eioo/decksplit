@@ -36,6 +36,8 @@ pub struct FixtureBinding {
     pub player_id: String,
     #[serde(default)]
     pub persistent: bool,
+    #[serde(default)]
+    pub label: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

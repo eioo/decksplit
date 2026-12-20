@@ -1,10 +1,13 @@
 //! Deterministic fixture scenes used by the Rune scene selector and headless tools.
 
+use std::path::PathBuf;
+
 use decksplit_core::geometry::LayoutChoice;
 use decksplit_core::{BasePack, Controller, ControllerBinding, Player, SessionState};
 use decksplit_prism::{CatalogIssue, NativePreferences, PackPreference};
 
 use crate::catalog::{CatalogStatus, CatalogUi};
+use crate::controller_runtime::ControllerSource;
 use crate::model::{DetailsView, Overlay, State};
 
 fn four_player_fixture(state: &mut State) {
@@ -65,21 +68,25 @@ fn four_player_fixture(state: &mut State) {
             key: "serial:deck-builtin".into(),
             player_id: "player-kalle".into(),
             persistent: true,
+            label: "Steam Deck Controller".into(),
         },
         ControllerBinding {
             key: "serial:xbox-a1".into(),
             player_id: "player-alina".into(),
             persistent: true,
+            label: "Xbox Wireless Controller".into(),
         },
         ControllerBinding {
             key: "serial:8bitdo-b2".into(),
             player_id: "player-mika".into(),
             persistent: true,
+            label: "8BitDo Ultimate".into(),
         },
         ControllerBinding {
             key: "serial:switch-c3".into(),
             player_id: "player-sam".into(),
             persistent: true,
+            label: "Switch Pro Controller".into(),
         },
     ];
     state.reset_palette();
@@ -492,4 +499,77 @@ pub fn scene_catalog_open_prism(s: &mut State) {
     *s = synthetic_catalog_ready(false);
     s.open_overlay(Overlay::OpenPrism);
     s.log("Synthetic Open Prism preview: portable executable detection only; no process launch");
+}
+
+pub fn scene_controller_conflict(s: &mut State) {
+    *s = State::default();
+    s.lobby.controllers = vec![Controller {
+        live_id: "event41".into(),
+        name: "Xbox Wireless Controller".into(),
+        identity_kind: "Unique serial".into(),
+        identity_key: Some("serial:xbox-a1".into()),
+        connected: true,
+    }];
+    s.lobby.bindings = vec![
+        ControllerBinding {
+            key: "serial:xbox-a1".into(),
+            player_id: "player-kalle".into(),
+            persistent: true,
+            label: "Xbox Wireless Controller".into(),
+        },
+        ControllerBinding {
+            key: "serial:xbox-a1".into(),
+            player_id: "player-alina".into(),
+            persistent: true,
+            label: "Xbox Wireless Controller".into(),
+        },
+    ];
+    s.log("Controller conflict fixture: one remembered identity is stored for two players; both are unresolved, never shared");
+}
+
+pub fn scene_controller_port(s: &mut State) {
+    *s = State::default();
+    s.lobby.players.truncate(1);
+    s.lobby.controllers = vec![Controller {
+        live_id: "event30".into(),
+        name: "8BitDo Ultimate".into(),
+        identity_kind: "USB port + model".into(),
+        identity_key: Some("port:opaque-port-fallback".into()),
+        connected: true,
+    }];
+    s.lobby.bindings = vec![ControllerBinding {
+        key: "port:opaque-port-fallback".into(),
+        player_id: "player-kalle".into(),
+        persistent: true,
+        label: "8BitDo Ultimate".into(),
+    }];
+    s.reset_palette();
+    s.log("Port fallback fixture: controller remembered by lower-confidence USB port + model evidence; moving ports may require reassignment");
+}
+
+pub fn scene_controllers_virtual(s: &mut State) {
+    *s = synthetic_catalog_ready(false);
+    s.controllers = crate::controller_runtime::ControllersUi::with_source(
+        ControllerSource::Replay(PathBuf::from("fixtures/controllers/virtual-duplicate.json")),
+    );
+    s.controllers.connected = 1;
+    s.controllers.ignored_virtual = 1;
+    s.controllers.ignored_names = vec!["Steam Input Virtual Controller".into()];
+    s.lobby.controllers = vec![Controller {
+        live_id: "event11".into(),
+        name: "Xbox Wireless Controller".into(),
+        identity_kind: "Unique serial".into(),
+        identity_key: Some(
+            "serial:80d30d7e543e5d09cf036d39b7a662b772b026b0b229e3cd65c782899f879085".into(),
+        ),
+        connected: true,
+    }];
+    s.lobby.bindings = vec![ControllerBinding {
+        key: "serial:80d30d7e543e5d09cf036d39b7a662b772b026b0b229e3cd65c782899f879085".into(),
+        player_id: "player-alina".into(),
+        persistent: true,
+        label: "Xbox Wireless Controller".into(),
+    }];
+    s.open_overlay(Overlay::Settings);
+    s.log("Virtual duplicate fixture: physical controller kept; virtual/Steam Input duplicate ignored to prevent a double slot");
 }

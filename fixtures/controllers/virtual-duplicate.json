@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "name": "Physical Xbox plus a virtual duplicate sharing serial evidence",
+  "devices": [
+    {
+      "node": "event11",
+      "parent": "usb-xbox/2-1",
+      "name": "Xbox Wireless Controller",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110",
+      "uniq": "xbox-a1-serial",
+      "phys": "usb-xbox/input0"
+    },
+    {
+      "node": "event12",
+      "parent": "virtual-xbox",
+      "name": "Steam Input Virtual Controller",
+      "bus": "0006",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110",
+      "uniq": "xbox-a1-serial",
+      "virtual_device": true,
+      "steam_input": true
+    }
+  ]
+}

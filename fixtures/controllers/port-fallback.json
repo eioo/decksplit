@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "Controller without unique serial remembered by USB port + model",
+  "devices": [
+    {
+      "node": "event30",
+      "parent": "usb-6-1",
+      "name": "8BitDo Ultimate",
+      "bus": "0003",
+      "vendor": "2dc8",
+      "product": "3106",
+      "version": "0110",
+      "phys": "usb-6-1/input0",
+      "hidraw": [
+        "/dev/hidraw3"
+      ],
+      "js": [
+        "/dev/input/js1"
+      ]
+    }
+  ]
+}

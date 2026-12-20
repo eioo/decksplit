@@ -195,11 +195,12 @@ fn validate_preferences(prefs: &NativePreferences) -> Result<(), PrefsError> {
         let key = (
             binding.fingerprint_kind.as_str(),
             binding.fingerprint.as_str(),
+            binding.player_id.as_str(),
         );
         if !fingerprints.insert(key) {
             return Err(PrefsError::Invalid(format!(
-                "duplicate controller fingerprint {:?}",
-                binding.fingerprint
+                "duplicate controller binding for {:?} and player {:?}",
+                binding.fingerprint, binding.player_id
             )));
         }
         if !player_ids.contains(binding.player_id.as_str()) {

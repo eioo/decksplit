@@ -242,7 +242,7 @@ fn main_view(s: &State, ui: &Ui) -> El {
                 "dialog.player_details.unassign",
                 &format!("Unassign controller from {}", row_data.player.display_name),
                 "Unassign controller",
-                "Removes this controller from the lobby session only. Does not delete the player, alias, profile, saved bindings or worlds.",
+                "Removes this controller assignment from the lobby and, in live mode, saved native preferences. Does not delete the player, alias, profile or worlds.",
                 &icons::CLOSE,
                 ui,
             )

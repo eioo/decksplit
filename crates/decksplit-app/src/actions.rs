@@ -37,7 +37,11 @@ impl State {
                 player_id: player_id.clone(),
                 view: DetailsView::Assign,
             });
-            tx.focus("dialog.player_details.capture:evdev-deck", true);
+            if self.controllers.live() {
+                tx.focus("dialog.player_details.assign_cancel", true);
+            } else {
+                tx.focus("dialog.player_details.capture:evdev-deck", true);
+            }
             tx.instant();
         }
     }
@@ -117,6 +121,9 @@ impl State {
                 self.log(format!(
                     "Assigned {controller_name} to {player_name} ({scope})"
                 ));
+                if self.catalog.mode == crate::catalog::CatalogMode::Live {
+                    self.persist_preferences();
+                }
                 tx.announce(
                     format!("Assigned {controller_name} to {player_name}"),
                     LiveRegion::Polite,
@@ -143,6 +150,9 @@ impl State {
             .unwrap_or_else(|| "Player".into());
         self.lobby.unassign_player(player_id);
         self.log(format!("Removed controller assignment for {player_name}"));
+        if self.catalog.mode == crate::catalog::CatalogMode::Live {
+            self.persist_preferences();
+        }
     }
 
     pub fn add_fixture_player(&mut self) {
@@ -166,9 +176,15 @@ impl State {
         {
             Ok(()) => {
                 self.palette.ensure(&id);
-                self.log(format!(
-                    "Added fixture player Player {n} — assign a controller to include them"
-                ));
+                let message = if self.catalog.mode == crate::catalog::CatalogMode::Live {
+                    format!("Added player Player {n} — assign a controller to include them")
+                } else {
+                    format!("Added fixture player Player {n} — assign a controller to include them")
+                };
+                self.log(message);
+                if self.catalog.mode == crate::catalog::CatalogMode::Live {
+                    self.persist_preferences();
+                }
             }
             Err(message) => self.log(format!("Cannot add player: {message}")),
         }
@@ -341,6 +357,11 @@ impl State {
     }
 
     pub fn reset_fixture(&mut self, tx: &mut Tx) {
+        if self.controllers.live() {
+            self.log("Fixture reset is unavailable in live mode; use Reset only in fixture scenes");
+            tx.instant();
+            return;
+        }
         *self = State::default();
         self.initial_focus_pending = false;
         tx.focus_when_shown("player.card:player-kalle", true);
@@ -364,6 +385,11 @@ impl State {
     }
 
     pub fn reconnect_fixture_controllers(&mut self, tx: &mut Tx) {
+        if self.controllers.live() {
+            self.request_controller_rescan();
+            tx.instant();
+            return;
+        }
         let changed = self.lobby.reconnect_controllers();
         if changed > 0 {
             self.log(format!(

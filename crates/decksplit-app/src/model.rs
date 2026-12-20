@@ -9,6 +9,7 @@ use decksplit_core::{LobbyState, PaletteAssignment, fixtures};
 use rune::{TextEdit, Tx};
 
 use crate::catalog::CatalogUi;
+use crate::controller_runtime::{ControllerSource, ControllersUi};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DetailsView {
@@ -38,6 +39,7 @@ pub enum Overlay {
 pub struct State {
     pub lobby: LobbyState,
     pub catalog: CatalogUi,
+    pub controllers: ControllersUi,
     pub server_input: TextEdit,
     pub overlay: Option<Overlay>,
     pub opener: String,
@@ -57,6 +59,7 @@ impl Default for State {
         Self {
             lobby,
             catalog: CatalogUi::fixture(),
+            controllers: ControllersUi::default(),
             server_input,
             overlay: None,
             opener: "settings".into(),
@@ -74,22 +77,33 @@ impl Default for State {
 }
 
 impl State {
-    /// Initial state for a real launch: read-only Prism catalog plus persisted native preferences.
-    /// Players/controllers remain the deterministic M1.5 fixtures until M3.
-    pub fn live(root: PathBuf, root_source: impl Into<String>) -> Self {
+    /// Initial state for a real launch: read-only Prism catalog, live controller discovery and
+    /// persisted native preferences. Player/controller assignment starts from prefs or empty
+    /// bindings, never from fixture controller keys.
+    pub fn live(
+        root: PathBuf,
+        root_source: impl Into<String>,
+        controller_source: ControllerSource,
+    ) -> Self {
         let mut state = Self::default();
         let root_source = root_source.into();
+        let controller_label = controller_source.label();
         state.catalog = CatalogUi::live(root.clone(), root_source.clone());
+        state.controllers = ControllersUi::with_source(controller_source);
         state.lobby.packs.clear();
         state.lobby.selected_pack = None;
         state.lobby.layout = decksplit_core::LayoutChoice::Automatic;
         state.lobby.server.clear();
+        state.lobby.controllers.clear();
+        state.lobby.bindings.clear();
+        state.lobby.assignment = None;
         state.server_input = TextEdit::new("");
         state.lobby.last_validation = None;
         state.events = vec![format!(
-            "Live read-only Prism catalog mode — root {} (source: {}); players/controllers remain fixtures until M3; no game launch.",
+            "Live mode — read-only Prism root {} (source: {}); controllers: {}; no game launch.",
             root.display(),
-            root_source
+            root_source,
+            controller_label
         )];
         state
     }
@@ -218,7 +232,8 @@ impl State {
 pub fn poll(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
     let focus = initial_focus_poll(s, seconds, tx);
     let catalog = crate::catalog::poll_catalog(s, tx);
-    focus || catalog
+    let controllers = crate::controller_runtime::poll_controllers(s, seconds, tx);
+    focus || catalog || controllers
 }
 
 /// One-time deterministic initial-focus rule for the main lobby/session.

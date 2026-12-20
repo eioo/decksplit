@@ -16,7 +16,7 @@ fn add_player_button(s: &State, ui: &Ui, autofocus: bool) -> El {
     if full {
         el().key("dialog.join.add_player")
             .role("button")
-            .label("Add fixture player — unavailable: four local players is the current limit")
+            .label("Add player — unavailable: four local players is the current limit")
             .disabled(true)
             .aria_disabled(true)
             .focusable(false)
@@ -27,7 +27,7 @@ fn add_player_button(s: &State, ui: &Ui, autofocus: bool) -> El {
             .fill(ui.p.surface_raised)
             .border(1.0, ui.p.separator)
             .child(
-                text("Add fixture player")
+                text("Add player")
                     .font(CAPTION_MED)
                     .color(ui.p.text_disabled),
             )
@@ -39,7 +39,7 @@ fn add_player_button(s: &State, ui: &Ui, autofocus: bool) -> El {
 fn focusable_with_add(ui: &Ui, autofocus: bool) -> El {
     let button = focusable(
         "dialog.join.add_player",
-        "Add fixture player (waiting for a controller)",
+        "Add player (waiting for a controller)",
         ui,
     )
     .h(48.0)
@@ -53,11 +53,7 @@ fn focusable_with_add(ui: &Ui, autofocus: bool) -> El {
     .press_fill(ui.p.surface_pressed)
     .on_press(|s: &mut State| s.add_fixture_player())
     .child(icon(&icons::USER_PLUS, 18.0, ui.p.text_primary))
-    .child(
-        text("Add fixture player")
-            .font(BUTTON)
-            .color(ui.p.text_primary),
-    );
+    .child(text("Add player").font(BUTTON).color(ui.p.text_primary));
     if autofocus {
         button.autofocus()
     } else {
@@ -78,7 +74,7 @@ pub(super) fn join_modal(s: &State, ui: &Ui) -> El {
     let mut controller_list = col().key("dialog.join.controllers").w_full().gap(6.0);
     if unassigned_controllers.is_empty() {
         controller_list = controller_list.child(
-            text("No unassigned fixture controller. You can still add a waiting player.")
+            text("No unassigned controller. You can still add a waiting player.")
                 .font(CAPTION)
                 .color(ui.p.text_secondary)
                 .wrap(),
@@ -123,7 +119,7 @@ pub(super) fn join_modal(s: &State, ui: &Ui) -> El {
     let mut waiting_list = col().key("dialog.join.waiting").w_full().gap(6.0);
     if waiting.is_empty() {
         waiting_list = waiting_list.child(
-            text("No waiting players yet. Add a fixture player below, then assign a controller.")
+            text("No waiting players yet. Add a player below, then assign a controller.")
                 .font(CAPTION)
                 .color(ui.p.text_secondary)
                 .wrap(),
@@ -208,7 +204,7 @@ pub(super) fn join_modal(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text("Simulated join only: choose an unassigned fixture controller for a waiting or newly added fixture player. No live controller input is captured.")
+        text("Choose a waiting or newly added player, then assign an unassigned controller by deliberate button press in live mode (or fixture stand-in in fixture scenes). Controller capture is never guessed.")
             .font(CAPTION)
             .color(ui.p.text_secondary)
             .w_full()

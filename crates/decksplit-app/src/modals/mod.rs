@@ -1,6 +1,7 @@
 //! Shared modal shell, scrim and overlay dispatch.
 
 pub mod connection;
+mod controllers_card;
 pub mod details_assign;
 pub mod details_swap;
 pub mod issues;

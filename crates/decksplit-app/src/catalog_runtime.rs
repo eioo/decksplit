@@ -40,9 +40,9 @@ fn apply_catalog_message(s: &mut State, message: CatalogMessage) -> bool {
     s.catalog.applied_generation = message.generation;
     s.catalog.refreshing = false;
 
-    match message.prefs {
+    match &message.prefs {
         Ok(Some(prefs)) => {
-            s.catalog.prefs = prefs;
+            s.catalog.prefs = prefs.clone();
             s.catalog.prefs_loaded = true;
             s.catalog.prefs_file_present = Some(true);
             s.catalog.prefs_error = None;
@@ -62,6 +62,14 @@ fn apply_catalog_message(s: &mut State, message: CatalogMessage) -> bool {
             let message = error.to_string();
             s.log(format!("Native preferences not loaded: {message}"));
             s.catalog.prefs_error = Some(message);
+        }
+    }
+
+    if s.catalog.mode == crate::catalog::CatalogMode::Live {
+        match &message.prefs {
+            Ok(Some(prefs)) => s.apply_live_preferences_identity(prefs),
+            Ok(None) => s.apply_live_preferences_identity(&NativePreferences::default()),
+            Err(_) => s.controllers.prefs_applied = true,
         }
     }
 
@@ -257,19 +265,19 @@ impl State {
     }
 
     pub(crate) fn sync_preferences_from_lobby(&mut self) {
-        let Some(id) = self.lobby.selected_pack.clone() else {
-            return;
-        };
-        self.catalog.prefs.last_base_id = Some(id.clone());
-        let server = self.lobby.server.trim();
-        let server = if server.is_empty() {
-            None
-        } else {
-            Some(server.to_string())
-        };
-        let entry = self.catalog.prefs.pack_preferences.entry(id).or_default();
-        entry.layout = self.lobby.layout;
-        entry.server = server;
+        if let Some(id) = self.lobby.selected_pack.clone() {
+            self.catalog.prefs.last_base_id = Some(id.clone());
+            let server = self.lobby.server.trim();
+            let server = if server.is_empty() {
+                None
+            } else {
+                Some(server.to_string())
+            };
+            let entry = self.catalog.prefs.pack_preferences.entry(id).or_default();
+            entry.layout = self.lobby.layout;
+            entry.server = server;
+        }
+        self.sync_identity_preferences();
     }
 
     pub(crate) fn persist_preferences(&mut self) {

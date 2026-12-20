@@ -25,6 +25,7 @@ name = "decksplit-app"
 version = "0.1.0"
 dependencies = [
  "decksplit-core",
+ "decksplit-platform",
  "decksplit-prism",
  "rune",
 ]
@@ -33,6 +34,15 @@ dependencies = [
 name = "decksplit-core"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "decksplit-platform"
+version = "0.1.0"
+dependencies = [
+ "libc",
  "serde",
  "serde_json",
 ]

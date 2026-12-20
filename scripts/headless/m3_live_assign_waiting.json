@@ -1,0 +1,27 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "player.card:player-alina",
+      "hold": 0.05,
+      "t": 0.8
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.assign",
+      "hold": 0.05,
+      "t": 1.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.player_details.live_controller:event10",
+      "hold": 0.05,
+      "t": 1.4
+    },
+    {
+      "t": 1.9,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

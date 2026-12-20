@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "name": "Two identical controllers with distinct serials and grouped interfaces",
+  "devices": [
+    {
+      "node": "event20",
+      "parent": "usb-a",
+      "name": "Xbox Wireless Controller",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110",
+      "uniq": "xbox-a1-serial",
+      "phys": "usb-xbox/input0",
+      "hidraw": [
+        "/dev/hidraw7"
+      ],
+      "js": [
+        "/dev/input/js0"
+      ]
+    },
+    {
+      "node": "event21",
+      "parent": "usb-a",
+      "name": "Xbox Wireless Controller Keyboard",
+      "class": "keyboard",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110",
+      "uniq": "xbox-a1-serial"
+    },
+    {
+      "node": "event22",
+      "parent": "usb-b",
+      "name": "Xbox Wireless Controller",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110",
+      "uniq": "xbox-b2-serial",
+      "phys": "usb-b/input0"
+    }
+  ]
+}

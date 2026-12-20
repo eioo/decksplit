@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "name": "Two remembered controllers for live M3 checks",
+  "devices": [
+    {
+      "node": "event10",
+      "parent": "usb-deck/1-1",
+      "name": "Steam Deck Controller",
+      "bus": "0003",
+      "vendor": "28de",
+      "product": "1205",
+      "version": "0100",
+      "uniq": "deck-builtin-serial",
+      "phys": "usb-deck/input0"
+    },
+    {
+      "node": "event11",
+      "parent": "usb-xbox/2-1",
+      "name": "Xbox Wireless Controller",
+      "bus": "0003",
+      "vendor": "045e",
+      "product": "0b13",
+      "version": "0110",
+      "uniq": "xbox-a1-serial",
+      "phys": "usb-xbox/input0"
+    }
+  ]
+}
