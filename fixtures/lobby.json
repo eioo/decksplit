@@ -1,0 +1,59 @@
+{
+  "packs": [
+    {
+      "id": "fabulously-optimized-main",
+      "name": "Fabulously Optimized",
+      "minecraft": "Minecraft 26.4.1",
+      "loader": "Fabric",
+      "controlify": true
+    },
+    {
+      "id": "tekkit-main",
+      "name": "Tekkit",
+      "minecraft": "Minecraft 1.21.1",
+      "loader": "NeoForge",
+      "controlify": false
+    },
+    {
+      "id": "fabulously-optimized-copy",
+      "name": "Fabulously Optimized",
+      "minecraft": "Minecraft 26.1",
+      "loader": "Fabric",
+      "controlify": true
+    }
+  ],
+  "players": [
+    { "id": "player-kalle", "display_name": "Kalle", "alias": "Kalle" },
+    { "id": "player-alina", "display_name": "Alina", "alias": "Alina" }
+  ],
+  "controllers": [
+    {
+      "live_id": "evdev-deck",
+      "name": "Steam Deck Controller",
+      "identity_kind": "Unique serial",
+      "identity_key": "serial:deck-builtin",
+      "connected": true
+    },
+    {
+      "live_id": "evdev-xbox",
+      "name": "Xbox Wireless Controller",
+      "identity_kind": "Unique serial",
+      "identity_key": "serial:xbox-a1",
+      "connected": true
+    },
+    {
+      "live_id": "evdev-8bitdo",
+      "name": "8BitDo Ultimate",
+      "identity_kind": "Unique serial",
+      "identity_key": "serial:8bitdo-b2",
+      "connected": true
+    }
+  ],
+  "bindings": [
+    { "key": "serial:deck-builtin", "player_id": "player-kalle", "persistent": true },
+    { "key": "serial:xbox-a1", "player_id": "player-alina", "persistent": true }
+  ],
+  "selected_pack": "fabulously-optimized-main",
+  "layout": "automatic",
+  "server": "192.168.1.20:25565"
+}

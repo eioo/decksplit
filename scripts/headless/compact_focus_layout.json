@@ -1,0 +1,18 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "focus_key": "layout-left-right"
+    },
+    {
+      "t": 0.35,
+      "type": "key",
+      "name": "Enter"
+    },
+    {
+      "t": 0.75,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

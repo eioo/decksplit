@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "type": "tap",
+      "key": "pack-trigger",
+      "hold": 0.05
+    },
+    {
+      "t": 0.35,
+      "type": "tap",
+      "key": "pick-pack:tekkit-main",
+      "hold": 0.05
+    },
+    {
+      "t": 0.7,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

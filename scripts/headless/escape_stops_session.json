@@ -1,0 +1,26 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "type": "tap",
+      "key": "play",
+      "hold": 0.05
+    },
+    {
+      "t": 0.4,
+      "type": "key",
+      "name": "Escape"
+    },
+    {
+      "t": 0.65,
+      "type": "tap",
+      "key": "open-logs",
+      "hold": 0.05
+    },
+    {
+      "t": 1.0,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "type": "tap",
+      "key": "assign:player-alina",
+      "hold": 0.05
+    },
+    {
+      "t": 0.35,
+      "type": "tap",
+      "key": "capture:evdev-8bitdo",
+      "hold": 0.05
+    },
+    {
+      "t": 0.6,
+      "type": "tap",
+      "key": "assignment-confirm",
+      "hold": 0.05
+    },
+    {
+      "t": 0.85,
+      "type": "tap",
+      "key": "open-logs",
+      "hold": 0.05
+    },
+    {
+      "t": 1.2,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

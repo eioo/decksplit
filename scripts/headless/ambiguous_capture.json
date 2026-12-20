@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "type": "tap",
+      "key": "assign:player-kalle",
+      "hold": 0.05
+    },
+    {
+      "t": 0.35,
+      "type": "tap",
+      "key": "capture:event-1",
+      "hold": 0.05
+    },
+    {
+      "t": 0.7,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "type": "tap",
+      "key": "pack-trigger",
+      "hold": 0.05
+    },
+    {
+      "t": 0.3,
+      "type": "key",
+      "name": "Escape"
+    },
+    {
+      "t": 0.6,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}
