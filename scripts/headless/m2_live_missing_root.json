@@ -1,0 +1,15 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "preflight.details",
+      "hold": 0.05,
+      "t": 0.6
+    },
+    {
+      "t": 1.1,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

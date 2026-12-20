@@ -194,6 +194,11 @@ pub mod icons {
         view: 16.0,
         body: r#"<circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2V11M8 4.8V5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>"#,
     };
+    pub static REFRESH: Icon = Icon {
+        name: "deck-refresh",
+        view: 16.0,
+        body: r#"<path d="M13 8A5 5 0 1 1 11.4 4.3M13 2.8V5.2H10.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+    };
     pub static USER_PLUS: Icon = Icon {
         name: "deck-user-plus",
         view: 16.0,

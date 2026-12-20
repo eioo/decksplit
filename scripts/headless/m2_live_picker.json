@@ -1,0 +1,15 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "pack.change",
+      "hold": 0.05,
+      "t": 0.8
+    },
+    {
+      "t": 1.4,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

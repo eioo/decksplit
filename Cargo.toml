@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/decksplit-core",
+    "crates/decksplit-prism",
     "crates/decksplit-app",
 ]
 

@@ -33,7 +33,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 _ => false,
             }
         })
-        .child(header(&ui));
+        .child(header(s, &ui));
 
     if matches!(s.lobby.session, SessionState::Idle) {
         if is_narrow(&ui) {

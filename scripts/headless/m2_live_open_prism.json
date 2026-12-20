@@ -1,0 +1,27 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "pack.open_prism",
+      "hold": 0.05,
+      "t": 0.8
+    },
+    {
+      "type": "tap",
+      "key": "settings",
+      "hold": 0.05,
+      "t": 1.2
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings_menu.logs",
+      "hold": 0.05,
+      "t": 1.5
+    },
+    {
+      "t": 2.1,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

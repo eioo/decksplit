@@ -6,4 +6,5 @@ license.workspace = true
 
 [dependencies]
 decksplit-core = { path = "../decksplit-core" }
+decksplit-prism = { path = "../decksplit-prism" }
 rune = { workspace = true, default-features = true }

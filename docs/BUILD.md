@@ -1,11 +1,13 @@
-# Building and testing DeckSplit (M0/M1/M1.5)
+# Building and testing DeckSplit (M0/M1/M1.5/M2)
 
 ## Scope and environment
 
 DeckSplit is a Rust workspace targeting x86-64 Linux (SteamOS/Steam Deck in later hardware
-testing). M0/M1/M1.5 contains only a native Rune fixture lobby; it has no runtime dependency on `ref/`,
-does not modify a v4 installation, launches no Minecraft/Prism/PartyDeck process and performs no
-global git/system configuration changes.
+testing). M2 adds a read-only Prism catalog and native preferences on the host but still launches
+no Minecraft/Java/Gamescope/PartyDeck process, performs no input masking/controller discovery and
+never modifies Prism or legacy v4 state. It has no runtime dependency on `ref/`, does not install
+system/global configuration and writes only `decksplit-native.json` in the selected managed root
+on live preference saves (fixture mode performs no I/O at all).
 
 - Toolchain: `rust-toolchain.toml` pins Rust `1.99.1` with `clippy` and `rustfmt`. The verified
   host used `rustc 1.99.1` / `cargo 1.99.1` on CachyOS Linux `7.3.9-2-cachyos` x86_64.
@@ -54,18 +56,18 @@ cargo build -p decksplit-app --locked
 cargo build --release --locked
 ```
 
-Expected/verified M1.5 results:
+Expected/verified M2 results:
 
-- `cargo test --workspace --locked`: 12 `decksplit-core` unit tests (geometry/preview-fit, palette,
-  ServerDraft, roster swap/add/reconnect) + 19 integration tests in
-  `crates/decksplit-core/tests/state.rs` = **31 passed**. The app crate has no unit tests; UI
-  behavior is covered by the scripted headless suite below.
+- `cargo test --workspace --locked`: **49 passed** — 1 app unit test (stale catalog generation
+  token + missing last-pack fallback), 12 `decksplit-core` unit tests, 20 core integration tests in
+  `crates/decksplit-core/tests/state.rs`, 7 `decksplit-prism` catalog tests, 6 preference tests and
+  3 root tests (16 in `crates/decksplit-prism`).
 - `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean, no issues.
 - `cargo build -p decksplit-app --locked`: produces `target/debug/decksplit-app`.
-- `cargo build --release --locked`: verified release build (2 crates recompiled, ~2.9 s cached). Note:
-  Rune's headless CLI flags (`--snap`, `--tree`, `--script`, `--list-scenes`) are always present in
-  debug builds, but release builds require Rune's `tooling` feature. The current release binary is
-  the normal GUI build; use the debug binary for the headless checks/artifacts in M1.5.
+- `cargo build --release --locked`: verified release build. Note: Rune's headless CLI flags
+  (`--snap`, `--tree`, `--script`, `--list-scenes`) are always present in debug builds, but release
+  builds require Rune's `tooling` feature. The current release binary is the normal GUI build; use
+  the debug binary for the headless checks/artifacts.
 
 To run the app interactively on a desktop session:
 
@@ -76,48 +78,82 @@ To run the app interactively on a desktop session:
 ```
 
 The app opens a native Rune window (`DeckSplit — Fixture Lobby`) at 1280×800 logical pixels with a
-minimum size of 720×540 and 28 deterministic scenes. Use Tab/Shift+Tab/arrow keys, Enter/Space and
-Escape; mouse works too. Actual gamepad hardware input is not implemented/verified in M1.5;
-fixture device capture is driven by explicit in-app actions.
+minimum size of 720×540. Default mode preserves the 28 M1.5 fixture scenes with no I/O. Use Tab/
+Shift+Tab/arrow keys, Enter/Space and Escape; mouse works too. Actual gamepad hardware input is not
+implemented/verified until M3; fixture device capture is driven by explicit in-app actions.
+
+### Live read-only catalog mode (M2)
+
+`--root PATH` overrides `DECKSPLIT_ROOT`, which overrides the default managed root
+`~/partydeck-minecraft`. Managed paths are `<root>/PrismLauncher` (portable executable
+`PrismLauncher`/`prismlauncher`), `<root>/PrismLauncher/instances` and native preferences
+`<root>/decksplit-native.json`. Live mode scans in a background worker with generation/root tokens,
+shows base packs only (excluding `decksplit-` generated IDs and legacy `decksplit-v4.json` registered
+player IDs), accepts per-pack layout/server and global last-pack edits, and `Open Prism` launches
+only a detected portable executable.
+
+Use a temporary copy of the synthetic fixture root for any live run that may save preferences or
+exercise Open Prism; never point live runs at the repository fixture directly:
+
+```bash
+cargo build -p decksplit-app --locked
+cp -a fixtures/prism-root /tmp/decksplit-m2-root
+DECKSPLIT_ROOT=/tmp/decksplit-m2-root ./target/debug/decksplit-app
+# or
+./target/debug/decksplit-app --root /tmp/decksplit-m2-root
+```
+
+The synthetic root contains duplicate display names (`fabulously-optimized-main` /
+`fabulously-optimized-copy`), a NeoForge pack (`tekkit-main`), a renamed base (`renamed-base`), a
+generated clone (`decksplit-generated-1`), a legacy-registered clone (`legacy-player-pack`), an
+invalid `mmc-pack.json` (`invalid-json`) and a harmless executable stand-in
+(`PrismLauncher/PrismLauncher`, `exit 0`). See `fixtures/prism-root/README.md`. Missing root,
+missing Prism executable, missing instances, stale last pack, invalid instance and
+invalid/future/unsupported native prefs are exercised by tests and synthetic scenes; prefs files
+that cannot be loaded are reported and never overwritten, and scanning/saving never creates a
+missing root.
 
 ## Headless verification (Rune's tooling)
 
 The scripts use Rune's real headless renderer/layout engine with the pinned Rune tools. Their
 commands explicitly pass `--scale 1` so PNG pixel dimensions equal logical viewport sizes.
 
-### Scene screenshots and trees (87 artifacts)
+### Scene screenshots and trees (117 artifacts, 38 scenes)
 
 ```bash
 cargo build -p decksplit-app --locked
 python3 scripts/headless/scenes.py
 ```
 
-This runs the 28 scenes (`default`, `left-right`, `four-players`, `three-players`, `one-player`,
-`no-players`, `no-packs`, `ambiguous`, `disconnected`, `warning`, `long-names`, `swapped`,
-`player-details`, `player-swap`, `swap-confirm`, `assignment`, `assignment-conflict`, `join`,
-`connection`, `issues`, `open-prism`, `menu`, `running`, `launch-failure`, `pack-picker`, `settings`,
-`logs`, `about`) at `1280x800`, `1280x720` and `800x600`, plus `default`, `four-players` and
+This runs 38 scenes at `1280x800`, `1280x720` and `800x600`, plus `default`, `four-players` and
 `left-right` at `1920x1080`, writing:
 
-- `artifacts/m1.5/final/scenes/screenshots/<scene>-<size>.png`
-- `artifacts/m1.5/final/scenes/trees/<scene>-<size>.json`
-- `artifacts/m1.5/final/scenes/scenes-manifest.json`
+- `artifacts/m2/final/scenes/screenshots/<scene>-<size>.png`
+- `artifacts/m2/final/scenes/trees/<scene>-<size>.json`
+- `artifacts/m2/final/scenes/scenes-manifest.json`
 
-The script verifies PNG header dimensions, tree `viewport` and `scale == 1.0`. `artifacts/` and
-`target/` are intentionally ignored by git; these are generated evidence for review. The M1
-baseline images remain under `artifacts/m1.5/before/`, and named S01–S17 acceptance copies plus
-before/after montages live under `artifacts/m1.5/final/acceptance/` (manifest
-`acceptance-matrix.json`).
+The 28 existing fixture scenes are `default`, `left-right`, `four-players`, `three-players`,
+`one-player`, `no-players`, `no-packs`, `ambiguous`, `disconnected`, `warning`, `long-names`,
+`swapped`, `player-details`, `player-swap`, `swap-confirm`, `assignment`, `assignment-conflict`,
+`join`, `connection`, `issues`, `open-prism`, `menu`, `running`, `launch-failure`, `pack-picker`,
+`settings`, `logs`, `about`. The 10 M2 synthetic catalog scenes preview catalog states without I/O:
+`catalog-ready`, `catalog-loading`, `catalog-missing-root`, `catalog-missing-prism`,
+`catalog-missing-instances`, `catalog-stale`, `catalog-invalid`, `catalog-prefs-error`,
+`catalog-pack-picker`, `catalog-open-prism`.
+
+The script verifies PNG header dimensions, tree `viewport` and `scale == 1.0`. Verified result:
+**117/117 scene artifacts rendered at scale 1**. `artifacts/` and `target/` are intentionally
+ignored by git; these are generated evidence for review.
 
 Equivalent single-scene command pattern:
 
 ```bash
-./target/debug/decksplit-app --scene default --size 1280x800 --scale 1 \
+./target/debug/decksplit-app --scene catalog-ready --size 1280x800 --scale 1 \
   --snap /tmp/decksplit-default.png --tree /tmp/decksplit-default.json
 ./target/debug/decksplit-app --list-scenes
 ```
 
-### Scripted interaction checks (50 checks)
+### Scripted interaction checks (71 checks: 62 synthetic/fixture + 9 live)
 
 ```bash
 python3 scripts/headless/run.py
@@ -125,17 +161,36 @@ python3 scripts/headless/run.py
 
 `scripts/headless/run.py` drives each scenario JSON in `scripts/headless/*.json` through Rune's
 `--script` virtual-clock input (taps, keys, typed text, marks) and asserts the resulting PNG/tree
-state at `--at mark:end` across the requested sizes. Verified result:
-**50/50 scripted headless checks passed**. Outputs go to
-`artifacts/m1.5/final/scripts/<case>-<size>.png`, `.json` and `manifest.json`. Coverage includes
-pack selection, duplicate stable-ID disambiguation, layout focus vs selection and 800×600 focus
-auto-scroll, server draft invalid/disabled Apply/cancel/valid apply/LAN apply, assignment
-cancel/confirm/conflict confirm/conflict move, ambiguous capture + session-only assignment, swap
-confirm/cancel Escape step-back, join add+assign + four-player cap, settings reset/reconnect,
-menu → logs, logs clear, about, Open Prism simulation, Escape modal/region/subview focus restore,
-details from region/keyboard focus/compact body scroll, unassign, directional arrows, modal focus
-trap, issues diagnostics/advisory/blocker details, Play running/stop/failure/retry/Escape/dismiss,
-and compact 800×600 sessions.
+state at `--at mark:end` across the requested sizes. Verified result: **71/71 scripted headless
+checks passed**. Outputs go to `artifacts/m2/final/scripts/<case>-<size>.png`, `.json` and
+`manifest.json`.
+
+Coverage includes all M1.5 fixture interactions (pack selection, duplicate stable-ID
+disambiguation, layout focus/selection and 800×600 focus auto-scroll, server draft
+invalid/disabled Apply/cancel/valid apply/LAN apply, assignment cancel/confirm/conflict
+confirm/conflict move, ambiguous capture + session-only assignment, swap confirm/cancel Escape
+step-back, join add+assign + four-player cap, settings reset/reconnect, menu → logs, logs clear,
+about, Open Prism simulation, Escape modal/region/subview focus restore, details from region/
+keyboard focus/compact body scroll, unassign, directional arrows, modal focus trap, issues
+diagnostics/advisory/blocker details, Play running/stop/failure/retry/Escape/dismiss, compact
+800×600 sessions) plus 13 synthetic catalog UI/readiness/settings cases and 9 live `--root` cases.
+
+Live cases run with `--realtime` against a temporary copy of `fixtures/prism-root` (never the
+repository fixture) and verify:
+
+- initial live scan ready with 4 base packs, 2 generated/legacy clones hidden, 1 invalid skipped;
+  `catalog-indicator` header and catalog status row and `decksplit-native.json` created at mode `0600`;
+- picker lists exactly the four base packs, hides generated/legacy/invalid instances, labels
+  duplicate stable IDs and `Controlify: unknown`, shows the live root and Refresh;
+- switching saves outgoing per-pack layout/server, restores incoming prefs and persists global
+  `last_base_id`;
+- in-session Refresh after externally adding an instance discovers 5 base packs;
+- Open Prism success logs the harmless executable launch; missing executable shows an alert error
+  modal and spawns nothing;
+- invalid/future native prefs are reported in the status row and original bytes are untouched;
+- missing root is not created, blocks Play and names the root in Issues;
+- legacy `decksplit-v4.json` bytes and the harmless executable stay untouched, and the repository
+  fixture root digest is checked unchanged before/after the whole suite.
 
 Equivalent single script command pattern:
 
@@ -145,27 +200,45 @@ Equivalent single script command pattern:
   --snap /tmp/out.png --tree /tmp/out.json --at mark:end
 ```
 
+Live script pattern (use a temp root copy):
+
+```bash
+cp -a fixtures/prism-root /tmp/decksplit-m2-root
+./target/debug/decksplit-app --root /tmp/decksplit-m2-root \
+  --script scripts/headless/m2_live_ready.json --realtime \
+  --size 1280x800 --scale 1 --snap /tmp/live.png --tree /tmp/live.json --at mark:end
+```
+
 Script JSON format is Rune's documented headless input format (`{"events": [...]}` with timestamped
 `tap`, `key`, `type`, `focus_key`, `mark` steps). See `ref/rune/crates/rune/README.md` "Headless
 input scripts". The pinned headless tool supports pointer/keyboard/text events only; gamepad
 hardware navigation is not simulated by this script format and remains pending Steam Deck/M3 work.
 
-## Review checklist for M1.5
+## Review checklist for M2
 
-- Confirm no real launch/process/prism/controller effects: Play is labeled `SIMULATED SESSION` /
-  `SIMULATION ONLY` where applicable (`Simulate Minecraft`, `Fixture mode`), Open Prism only explains
-  the simulation, and `docs/PROGRESS.md` lists pending hardware work.
-- Inspect acceptance images `artifacts/m1.5/final/acceptance/S01.png` … `S17*.png` plus
-  `before-after-*.png`, full scene evidence under `artifacts/m1.5/final/scenes/`, and script trees
-  under `artifacts/m1.5/final/scripts/`.
+- Confirm no real game/controller/runtime effects: Play is labeled fixture simulation only,
+  `Open Prism` launches only a detected portable executable (or shows an error modal), and
+  `docs/PROGRESS.md` lists pending hardware work.
+- Confirm read-only treatment of Prism and legacy data: scanning never writes, legacy
+  `decksplit-v4.json`/Prism files/fixture root stay byte-identical, and only native
+  `decksplit-native.json` schema 1 is written (atomic, mode `0600`), with invalid/future/unsupported
+  files reported and never overwritten.
+- Inspect scene evidence under `artifacts/m2/final/scenes/` and script trees/screenshots under
+  `artifacts/m2/final/scripts/` (especially `live_ready-1280x800.*`, `live_picker-*`,
+  `live_prefs_switch-1280x800.*`, `live_refresh-1280x800.*`, `live_open_prism*`,
+  `live_invalid_prefs-*`, `live_missing_root-*`, `catalog-*`).
 - Re-run the Cargo checks and both Python headless scripts above.
-- Keep `ref/` untouched and preserve existing v4 installations; no sudo/system changes.
+- Keep `ref/` untouched, preserve existing v4 installations, and use temporary copies for live
+  runs; no sudo/system changes.
 
 ## Known environment caveats
 
-- No physical Steam Deck hardware was available. Real controller enumeration/hotplug, audio/input
-  isolation, Gamescope/KWin/Gaming Mode, Prism instances/accounts/fullscreen and Minecraft launch
-  remain unverified and are not implemented in M1.
+- No physical Steam Deck hardware or real user Prism root was available. Real Prism scanning on
+  the user's Deck, real icon decoding, portable executable launch, SteamOS paths, and legacy v4
+  coexistence remain pending hardware validation. Real controller enumeration/hotplug, input/audio
+  isolation, Gamescope/KWin/Gaming Mode, Prism accounts/fullscreen and Minecraft launch remain
+  unverified and are not implemented (Play is still a fixture simulation; live players/controllers
+  remain fixture data until M3).
 - The upstream Rune workspace hello smoke is blocked by the `psychoscript` dependency auth mismatch
   (see `docs/REFERENCE-FINDINGS.md`); this does not affect building the pinned Rune dependency in
   this workspace. Keep the blocker visible in future audits rather than changing global git config.

@@ -61,6 +61,8 @@ observations.
 
 **Exit gate:** actual Prism base packs visible, no player clones in selection, user can switch packs and refresh after editing Prism. Existing v4 files untouched.
 
+**Implementation status (2026-12-20):** host-verifiable M2 scope implemented and verified against the synthetic fixture root and temporary live copies: read-only catalog, generated/legacy clone exclusion, duplicate-name disambiguation, missing/stale/invalid/prefs states, Open Prism, background worker with generation/root tokens, atomic native preferences schema 1, per-pack layout/server + global last pack, nonblocking Controlify-unknown warning, path-safety tests, and live headless checks (see `docs/PROGRESS.md`). Actual user Deck/real Prism read-only validation is still pending because no physical Deck or real user Prism data was available; no game launch.
+
 ## M3 — actual controller discovery and remembered assignment (no game launch)
 
 **Deliverable:** hotplug-aware player lobby with persistent one-to-one binding.

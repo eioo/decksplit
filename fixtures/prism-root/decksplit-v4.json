@@ -1,0 +1,21 @@
+{
+  "schema": 4,
+  "packs": {
+    "fabulously-optimized-main": {
+      "base": "fabulously-optimized-main",
+      "name": "Fabulously Optimized",
+      "players": {
+        "Kalle": {
+          "id": "decksplit-generated-1",
+          "mode": "inherit"
+        },
+        "Legacy": {
+          "id": "legacy-player-pack",
+          "mode": "inherit"
+        }
+      }
+    }
+  },
+  "prism_exe": "PrismLauncher",
+  "partydeck_exe": "partydeck"
+}

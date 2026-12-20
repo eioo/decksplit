@@ -1,7 +1,9 @@
 # DeckSplit native — progress
 
-Hardware tests are only marked complete when run on actual Steam Deck hardware. M1 is fixture-only
-and does not validate real Minecraft, Prism, Gamescope, controller isolation or accounts.
+Hardware tests are only marked complete when run on actual Steam Deck hardware. M1.5 is
+fixture-only; M2 adds a read-only Prism catalog and native preference persistence on the host,
+but still performs no game launch and no real controller/device access. Actual Steam Deck/Prism
+hardware validation remains pending.
 
 ## M0 — 2026-12-20 / initial audit commit
 
@@ -235,3 +237,114 @@ and does not validate real Minecraft, Prism, Gamescope, controller isolation or 
   access/masking, Gamescope/Bubblewrap/KWin integration, network request, system change or M2 work
   was added; `ref/` and old v4 installation are untouched; generated artifacts remain gitignored.
 - **Next:** stop for user review of M1.5. Implement M2 only after approval.
+
+## M2 — 2026-12-20 / read-only Prism catalog and native preferences
+
+- **Status:** complete for the host-verifiable M2 scope (read-only Prism discovery, native
+  persistence, fixture-root and headless evidence). Real Steam Deck/real Prism data validation is
+  pending because no physical Deck or real user Prism root is available here; no game launch,
+  controller discovery or runtime isolation was added.
+- **Commit(s) / Rune pin:** M2 changes on top of M1.5 `daa8bfb`; Rune pin unchanged at
+  `711cf8162f4dd167c7c3a6d05b51ddc24c245e5d`. No framework switch or system config change; only
+  existing workspace dependencies `serde`/`serde_json` are used by the new `decksplit-prism` crate.
+- **Implemented:**
+  - New pure/std `crates/decksplit-prism` crate (no Rune, no filesystem access from
+    `decksplit-core`): root resolution (`--root` > `DECKSPLIT_ROOT` >
+    `~/partydeck-minecraft`), managed `PrismLauncher/instances` and icons paths, safe component
+    checks, portable `PrismLauncher`/`prismlauncher` detection (missing/ambiguous reported without
+    guessing) and detached `launch_prism` of only the detected executable.
+  - Read-only catalog scanner (`scan_catalog`): skips symlinked/unsafe/malformed instances with
+    actionable `CatalogIssue`s; reports explicit missing root/Prism/instances states; parses
+    `instance.cfg` (`name`, `iconKey`/`icon`) and `mmc-pack.json` (Minecraft version, Fabric/Quilt/
+    NeoForge/Forge/LiteLoader loader labels, warnings); validates safe icons (PNG/JPEG/SVG magic,
+    1 MiB max, no symlinks/size abuse); sorts deterministically; excludes `decksplit-` generated IDs
+    and IDs registered in legacy `<root>/decksplit-v4.json` (malformed/missing legacy nonfatal);
+    keeps duplicate display names distinguishable by stable instance ID; `controlify` remains
+    `None`/unknown for real packs rather than guessed.
+  - Versioned native preferences (`decksplit-native.json`, schema 1) separate from legacy
+    `decksplit-v4.json`: `last_base_id`, per-pack `layout` and optional `server`, reserved player/
+    controller binding fields for M3. Schema/id/server/alias validation; locked, fsynced,
+    `0600` temp-file + rename atomic saves; existing invalid, future-schema or unsupported files
+    are reported and never overwritten; saving does not create a missing root.
+  - Native app integration: CLI `--root`/`DECKSPLIT_ROOT` live launch mode with background catalog
+    worker and generation/root tokens so stale scans are ignored; default fixture scenes keep M1.5
+    exact no-I/O behavior and synthetic catalog scenes preview all states without I/O. Live header
+    shows `Read-only Prism`; pack strip shows scanned pack metadata, safe custom icons, Open Prism,
+    Change and a catalog status row (summary, root/source, native prefs, stale/issue details,
+    Refresh). Missing/stale/invalid/prefs-error states have specific nonblocking diagnostics or
+    blockers; Controlify unknown is a nonblocking core warning; pack picker lists base instances
+    only, disambiguates duplicates by ID and labels unknown Controlify. Live switching remembers
+    outgoing per-pack layout/server and applies the incoming pack's saved prefs; layout/server
+    changes persist with global last pack. Settings/Logs/About/readiness details expose catalog/
+    prefs technical details; Open Prism launches only the detected portable executable or shows an
+    error modal; Play remains clearly labeled fixture simulation. Core Controlify `None` warning
+    added with tests.
+  - Synthetic fixture root `fixtures/prism-root/` (duplicate names, PNG icons, renamed base,
+    generated-prefix and legacy-registered clones, malformed instance, harmless executable stand-in)
+    plus README; tests/headless live cases always copy it to a temporary root first.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean (after running `cargo fmt --all`).
+  - `cargo test --workspace --locked` → **49 passed**: 1 app unit test (stale generation token +
+    missing last-pack fallback), 12 `decksplit-core` unit tests, 20 core integration tests, 7 prism
+    catalog integration tests, 6 prism preference tests, 3 prism root tests. Added core test
+    `unknown_controlify_status_is_nonblocking_warning`.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo build -p decksplit-app --locked` and `cargo build --release --locked` → verified debug
+    and release builds; debug binary used for headless checks as before.
+  - `cargo test -p decksplit-prism --locked` → 16 prism tests passing (included in workspace total).
+  - `./target/debug/decksplit-app --list-scenes` → **38** scenes (28 M1.5 + 10 catalog:
+    `catalog-ready`, `catalog-loading`, `catalog-missing-root`, `catalog-missing-prism`,
+    `catalog-missing-instances`, `catalog-stale`, `catalog-invalid`, `catalog-prefs-error`,
+    `catalog-pack-picker`, `catalog-open-prism`).
+  - `python3 scripts/headless/scenes.py` → **117/117 scene artifacts** at scale 1 (38 scenes ×
+    {1280×800, 1280×720, 800×600} + default/four-players/left-right at 1920×1080); PNG dims, tree
+    viewport and `scale == 1.0` verified.
+  - `python3 scripts/headless/run.py` → **71/71 scripted headless checks passed**: 49 existing
+    fixture interaction cases preserved + 13 synthetic catalog UI/readiness/settings cases + 9 live
+    `--root` cases. Live cases use a temporary copy of `fixtures/prism-root` with `--realtime` and
+    verify: real scan ready with 4 base packs/2 clones hidden/1 invalid issue; picker excludes
+    generated/legacy IDs and labels duplicate stable IDs + unknown Controlify; per-pack layout+
+    server switching restores values and persists `decksplit-native.json` (mode `0600`, schema 1,
+    global last pack); in-session Refresh after adding a base instance discovers 5 packs; Open Prism
+    succeeds via the harmless executable and logs it; missing executable shows an alert error modal;
+    invalid/future prefs are reported and original bytes are never overwritten; missing root is not
+    created and blocks Play; legacy `decksplit-v4.json` bytes and the repo fixture root remain
+    untouched (digest checked before/after).
+- **Screenshot/tree artifacts:** Generated (gitignored) under `artifacts/m2/final/`:
+  - `artifacts/m2/final/scenes/screenshots/<scene>-<size>.png` and `trees/<scene>-<size>.json` +
+    `scenes-manifest.json` (117).
+  - `artifacts/m2/final/scripts/<case>-<size>.png` / `.json` + `manifest.json` (71), including
+    `live_ready-1280x800.*`, `live_picker-*`, `live_prefs_switch-1280x800.*` (custom PNG icon visible
+    in `live_prefs_switch` screenshot), `live_refresh-*`, `live_open_prism*`,
+    `live_invalid_prefs-*`, `live_missing_root-*`.
+  - Visually inspected representative catalog states at 1280×800/1280×720/800×600: catalog ready,
+    stale, missing states, invalid scan, prefs error, picker duplicate/unknown labels, Open Prism
+    dialog, live settings card and compact About scrolling; fixed compact About clipping (scrollable
+    detail card) and live Settings height (scrollable body with anchored Done), and separated
+    picker Controlify text so stable IDs remain fully readable at 800×600.
+- **Actual hardware tests (or pending):** not performed (no physical Steam Deck/real Prism host
+  available). Real Prism root/instances, real PNG/JPEG/SVG icon decoding on Deck, actual portable
+  Prism executable launch, SteamOS paths and legacy v4 coexistence remain pending hardware
+  validation. No Minecraft/Java/Gamescope/Bubblewrap/input approval or game launch was added; Play
+  remains fixture simulation and controller discovery remains fixture-only until M3.
+- **Decisions/deviations:** Kept live `--root`/`DECKSPLIT_ROOT` resolution and managed root layout
+  `<root>/PrismLauncher`, `<root>/PrismLauncher/instances`, `<root>/decksplit-native.json`; chose
+  pure Rust read-only parser with synthetic fixture root over bridging legacy Python; kept legacy
+  v4 strictly read-only for generated-ID exclusion; left `controlify` unknown for real catalog
+  packs until mod metadata scanning (M6) rather than guessing; split large app modules
+  (`catalog.rs`/`catalog_runtime.rs`, `catalog_actions.rs`) and kept all source files under 500
+  lines (largest `lobby_view/players.rs` 497).
+- **Known flaws / limitations:** No real Deck/real Prism data test yet; live player/controllers are
+  still deterministic fixture data until M3; Controlify status stays unknown for real packs and only
+  produces a nonblocking warning; icon decoding is limited by Rune image support/size check and
+  SVG support depends on Rune features; `Open Prism` launch uses detached child reaping and was
+  verified with a harmless shell stand-in only; release binary still lacks Rune headless tooling
+  flags (debug used for evidence); upstream `ref/rune` workspace hello remains environment-blocked
+  as recorded in M0. 800×600 scrolls long bodies/lists as designed; no game launch.
+- **Confirmation:** Read-only Prism scanning and separate native preferences only. Existing
+  `decksplit-v4.json`, Prism metadata, `ref/`, fixture root and legacy installation were not
+  modified; generated artifacts stay ignored by git; no controller/device, Gamescope/KWin/Bubblewrap
+  or network/Minecraft side effects were added.
+- **Next smallest task:** stop for user review of M2; next milestone M3 real controller
+  discovery/remembered assignment (no game launch), or first perform the pending read-only check on
+  the user's Deck with a copy of their real Prism root.

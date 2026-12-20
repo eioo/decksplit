@@ -1,7 +1,7 @@
 //! Presentation-only labels and readiness partitioning helpers shared by lobby and dialogs.
 
+use decksplit_core::PlayerControllerStatus;
 use decksplit_core::geometry::LayoutChoice;
-use decksplit_core::{LobbyState, PlayerControllerStatus};
 
 use crate::model::State;
 
@@ -78,8 +78,9 @@ pub fn resolved_layout_label(layout: LayoutChoice, slots: usize) -> String {
     }
 }
 
-pub fn fatal_validation_summary(lobby: &LobbyState) -> (Vec<String>, Vec<String>, Vec<String>) {
-    let validation = lobby.validate();
+pub fn fatal_validation_summary(state: &State) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let validation = state.lobby.validate();
+    let mut blockers = validation.blockers;
     let mut warnings = Vec::new();
     let mut diagnostics = Vec::new();
     for warning in validation.warnings {
@@ -89,5 +90,23 @@ pub fn fatal_validation_summary(lobby: &LobbyState) -> (Vec<String>, Vec<String>
             warnings.push(warning);
         }
     }
-    (validation.blockers, warnings, diagnostics)
+    if state.catalog.live_ui() {
+        if let Some(blocker) = state.catalog.failing_blocker() {
+            blockers.retain(|item| {
+                item != "No base Minecraft instance found. Prepare Prism, then Refresh."
+                    && item != "Select a Minecraft instance."
+            });
+            blockers.insert(0, blocker);
+        }
+        if let Some(stale) = &state.catalog.stale_note {
+            warnings.push(stale.clone());
+        }
+        if let Some(error) = &state.catalog.prefs_error {
+            warnings.push(format!("Native preferences: {error}"));
+        }
+        for issue in &state.catalog.issues {
+            diagnostics.push(format!("Prism catalog: {}", issue.diagnostic()));
+        }
+    }
+    (blockers, warnings, diagnostics)
 }

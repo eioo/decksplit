@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "pack.refresh",
+      "hold": 0.05,
+      "t": 1.2
+    },
+    {
+      "type": "tap",
+      "key": "pack.change",
+      "hold": 0.05,
+      "t": 1.7
+    },
+    {
+      "t": 2.3,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

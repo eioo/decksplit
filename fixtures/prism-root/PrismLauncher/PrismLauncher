@@ -1,0 +1,3 @@
+#!/bin/sh
+# Harmless fixture stand-in for the portable Prism executable.
+exit 0

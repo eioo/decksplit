@@ -15,7 +15,7 @@ use rune::{El, ScrollSpec, col, row};
 use connection::connection_section;
 pub use footer::footer;
 pub use header::header;
-use pack::pack_strip;
+use pack::pack_section;
 use players::players_section;
 use preview::preview_section;
 
@@ -61,7 +61,7 @@ pub fn lobby_desktop(s: &State, ui: &Ui) -> El {
         .grow(1.0)
         .min_h(0.0)
         .gap(pack_gap)
-        .child(pack_strip(s, ui))
+        .child(pack_section(s, ui))
         .child(desktop_main(s, ui));
     col()
         .key("lobby-body")
@@ -90,7 +90,7 @@ pub fn lobby_scroll(s: &State, ui: &Ui) -> El {
                 .key("lobby-scroll-content")
                 .w_full()
                 .gap(ui.section_gap)
-                .child(pack_strip(s, ui))
+                .child(pack_section(s, ui))
                 .child(players_section(s, ui))
                 .child(preview_section(s, ui))
                 .child(connection_section(s, ui)),

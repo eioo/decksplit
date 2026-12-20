@@ -9,7 +9,7 @@ pub(super) fn logs_modal(s: &State, ui: &Ui) -> El {
     let mut entries = col().key("log-list").w_full().gap(6.0);
     if s.events.is_empty() {
         entries = entries.child(
-            text("No fixture events recorded yet.")
+            text("No fixture or catalog events recorded yet.")
                 .font(BODY)
                 .color(ui.p.text_secondary),
         );
@@ -48,7 +48,7 @@ pub(super) fn logs_modal(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text("In-memory fixture event log. No process logs, device data or account data are read or written.")
+        text("In-memory event log for fixture and catalog actions. No process logs, device data or account data are read or written.")
             .font(CAPTION)
             .color(ui.p.text_secondary)
             .wrap(),
@@ -108,6 +108,62 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
             )
     };
 
+    let info_card = col()
+        .w_full()
+        .padding(14.0)
+        .gap(8.0)
+        .radius(10.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, ui.p.separator)
+        .child(info_row(
+            "Milestone",
+            "M2 — read-only Prism catalog and atomic native preferences (no game launch)",
+            ui,
+        ))
+        .child(info_row(
+            "GUI toolkit",
+            "Rune, pinned git rev 711cf8162f4dd167c7c3a6d05b51ddc24c245e5d",
+            ui,
+        ))
+        .child(info_row(
+            "State / tests",
+            "decksplit-core pure reducer, validation, geometry and fixtures; decksplit-prism read-only catalog, root safety and native preferences",
+            ui,
+        ))
+        .child(info_row(
+            "Prism",
+            "Read-only discovery of PrismLauncher/instances, instance.cfg, mmc-pack.json and safe icons; generated player IDs are hidden using legacy v4 state. Prism metadata and legacy v4 state are never modified.",
+            ui,
+        ))
+        .child(info_row(
+            "Open Prism",
+            "Launches only the detected portable Prism Launcher executable; no Minecraft, Java or runtime process is started.",
+            ui,
+        ))
+        .child(info_row(
+            "Preferences",
+            "decksplit-native.json (schema 1) is written atomically, separately from legacy decksplit-v4.json. Invalid or newer-schema files are reported and never overwritten.",
+            ui,
+        ))
+        .child(info_row(
+            "Runtime",
+            "No Gamescope, Bubblewrap, input masking or Minecraft process is started (runtime work is M4/M5).",
+            ui,
+        ))
+        .child(info_row(
+            "Attribution",
+            "Rune and PartyDeck are MIT-licensed reference projects. See THIRD_PARTY_NOTICES.md for notices and provenance.",
+            ui,
+        ));
+    let info_scroll = col()
+        .key("about-details-scroll")
+        .w_full()
+        .max_h(if ui.compact() { 270.0 } else { 430.0 })
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(info_card);
+
     let dialog = dialog_shell(
         "about-dialog",
         "about-dialog-title",
@@ -119,51 +175,13 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text("An original native Rust + Rune lobby for local Minecraft Java split-screen on Steam Deck. M1.5 is a deterministic fixture UI preview, not a launcher for real sessions yet.")
+        text("An original native Rust + Rune lobby for local Minecraft Java split-screen on Steam Deck. M2 reads the managed Prism catalog read-only and persists harmless native preferences; game launch remains simulated.")
             .font(BODY_MED)
             .color(ui.p.text_primary)
             .w_full()
             .wrap(),
     )
-    .child(
-        col()
-            .w_full()
-            .padding(14.0)
-            .gap(8.0)
-            .radius(10.0)
-            .fill(ui.p.surface_raised)
-            .border(1.0, ui.p.separator)
-            .child(info_row(
-                "Milestone",
-                "M1.5 — neutral console lobby redesign with fixture-only actions",
-                ui,
-            ))
-            .child(info_row(
-                "GUI toolkit",
-                "Rune, pinned git rev 711cf8162f4dd167c7c3a6d05b51ddc24c245e5d",
-                ui,
-            ))
-            .child(info_row(
-                "State / tests",
-                "decksplit-core pure reducer, validation, geometry and deterministic fixtures",
-                ui,
-            ))
-            .child(info_row(
-                "Prism",
-                "No Prism executable or catalog is read. Open Prism only explains the simulation; real read-only discovery arrives in M2.",
-                ui,
-            ))
-            .child(info_row(
-                "Runtime",
-                "No Gamescope, Bubblewrap, input masking or Minecraft process is started (runtime work is M4/M5).",
-                ui,
-            ))
-            .child(info_row(
-                "Attribution",
-                "Rune and PartyDeck are MIT-licensed reference projects. See THIRD_PARTY_NOTICES.md for notices and provenance.",
-                ui,
-            )),
-    )
+    .child(info_scroll)
     .child(
         row().w_full().justify_end().child(
             secondary_button("dialog.about.done", "Done", ui)

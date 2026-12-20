@@ -1,10 +1,13 @@
 //! Settings entry menu plus fixture settings dialog (logs/about live behind the menu).
 
+use crate::catalog::CatalogTone;
 use crate::modals::{dialog_shell, modal_backdrop};
 use crate::model::{Overlay, State};
 use crate::theme::icons;
-use crate::ui::{BODY_MED, CAPTION, LABEL, Ui, focusable, icon, secondary_button};
-use rune::{El, Tx, col, el, row, text};
+use crate::ui::{
+    BODY_MED, CAPTION, CAPTION_MED, LABEL, MONO, Ui, focusable, icon, secondary_button,
+};
+use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
 fn menu_item(
     key: &str,
@@ -82,7 +85,7 @@ pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
             .child(menu_item(
                 "dialog.settings_menu.settings",
                 "Settings",
-                "Fixture tools, simulation failure and reset",
+                "Prism catalog, native preferences and fixture tools",
                 &icons::GEAR,
                 Overlay::Settings,
                 true,
@@ -91,7 +94,7 @@ pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
             .child(menu_item(
                 "dialog.settings_menu.logs",
                 "Logs",
-                "In-memory fixture event log",
+                "In-memory fixture and catalog event log",
                 &icons::LOGS,
                 Overlay::Logs,
                 false,
@@ -100,7 +103,7 @@ pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
             .child(menu_item(
                 "dialog.settings_menu.about",
                 "About DeckSplit",
-                "M1.5 milestone, toolkit pin and safety notes",
+                "M2 milestone, toolkit pin and safety notes",
                 &icons::INFO,
                 Overlay::About,
                 false,
@@ -108,6 +111,94 @@ pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
             )),
     );
     modal_backdrop("settings-menu-backdrop", ui, dialog)
+}
+
+fn catalog_settings_card(s: &State, ui: &Ui) -> El {
+    let catalog = &s.catalog;
+    let tone_color = match catalog.tone() {
+        CatalogTone::Neutral => ui.p.text_secondary,
+        CatalogTone::Success => ui.p.success,
+        CatalogTone::Warning => ui.p.warning,
+        CatalogTone::Error => ui.p.error,
+    };
+    let mut card = col()
+        .key("settings-catalog")
+        .w_full()
+        .padding(14.0)
+        .gap(6.0)
+        .radius(12.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, ui.p.separator)
+        .child(
+            text("Prism catalog & native preferences")
+                .font(LABEL)
+                .color(ui.p.text_secondary),
+        )
+        .child(
+            text(catalog.status_headline(s.lobby.packs.len()))
+                .key("settings-catalog-summary")
+                .font(CAPTION_MED)
+                .color(tone_color)
+                .w_full()
+                .wrap(),
+        )
+        .child(
+            text(format!(
+                "Root: {} · source: {}",
+                catalog.root.display(),
+                catalog.root_source
+            ))
+            .key("settings-catalog-root")
+            .font(MONO)
+            .color(ui.p.text_secondary)
+            .w_full()
+            .wrap(),
+        )
+        .child(
+            text(format!("Preferences: {}", catalog.prefs_status_label()))
+                .key("settings-prefs")
+                .font(CAPTION)
+                .color(if catalog.prefs_error.is_some() {
+                    ui.p.warning
+                } else {
+                    ui.p.text_muted
+                })
+                .w_full()
+                .wrap(),
+        );
+    if let Some(stale) = &catalog.stale_note {
+        card = card.child(
+            text(stale.clone())
+                .key("settings-catalog-stale")
+                .font(CAPTION)
+                .color(ui.p.warning)
+                .w_full()
+                .wrap(),
+        );
+    }
+    if !catalog.issues.is_empty() {
+        card = card.child(
+            text(format!("Issue: {}", catalog.issues[0].diagnostic()))
+                .key("settings-catalog-issues")
+                .font(CAPTION)
+                .color(ui.p.warning)
+                .w_full()
+                .wrap(),
+        );
+    }
+    card.child(
+        row()
+            .w_full()
+            .gap(8.0)
+            .child(
+                secondary_button("dialog.settings.refresh", "Refresh catalog", ui)
+                    .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
+            )
+            .child(
+                secondary_button("dialog.settings.open_prism", "Open Prism", ui)
+                    .on_press(|s: &mut State, tx: &mut Tx| s.open_prism_action(tx)),
+            ),
+    )
 }
 
 pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
@@ -135,7 +226,114 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
             }),
     );
 
-    let dialog = dialog_shell(
+    let tools_label = text("Fixture tools").font(LABEL).color(ui.p.text_secondary);
+    let tools_card = col()
+        .w_full()
+        .padding(14.0)
+        .gap(10.0)
+        .radius(12.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, ui.p.separator)
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .justify_between()
+                .gap(12.0)
+                .child(
+                    col()
+                        .grow(1.0)
+                        .shrink()
+                        .min_w(0.0)
+                        .gap(2.0)
+                        .child(
+                            text("Simulate launch failure on next Play")
+                                .font(BODY_MED)
+                                .color(ui.p.text_primary),
+                        )
+                        .child(
+                            text("Play records a simulated failed startup instead of a running session. Nothing ever launches.")
+                                .font(CAPTION)
+                                .color(ui.p.text_secondary)
+                                .wrap(),
+                        ),
+                )
+                .child(toggle),
+        )
+        .child(el().w_full().h(1.0).fill(ui.p.separator))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .justify_between()
+                .gap(12.0)
+                .child(
+                    col()
+                        .grow(1.0)
+                        .shrink()
+                        .min_w(0.0)
+                        .gap(2.0)
+                        .child(
+                            text("Reconnect offline fixture controllers")
+                                .font(BODY_MED)
+                                .color(ui.p.text_primary),
+                        )
+                        .child(
+                            text("Simulated hotplug: reconnects fixture controllers that are currently offline. No device access.")
+                                .font(CAPTION)
+                                .color(ui.p.text_secondary)
+                                .wrap(),
+                        ),
+                )
+                .child(
+                    secondary_button("dialog.settings.reconnect", "Reconnect", ui).on_press(
+                        |s: &mut State, tx: &mut Tx| s.reconnect_fixture_controllers(tx),
+                    ),
+                ),
+        )
+        .child(el().w_full().h(1.0).fill(ui.p.separator))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .justify_between()
+                .gap(12.0)
+                .child(
+                    col()
+                        .grow(1.0)
+                        .shrink()
+                        .min_w(0.0)
+                        .gap(2.0)
+                        .child(
+                            text("Reset fixture state")
+                                .font(BODY_MED)
+                                .color(ui.p.text_primary),
+                        )
+                        .child(
+                            text("Restores default fixture packs, players, layout, server, overlays and failure flag.")
+                                .font(CAPTION)
+                                .color(ui.p.text_secondary)
+                                .wrap(),
+                        ),
+                )
+                .child(
+                    secondary_button("dialog.settings.reset", "Reset fixture", ui)
+                        .on_press(|s: &mut State, tx: &mut Tx| s.reset_fixture(tx)),
+                ),
+        );
+
+    let live_ui = s.catalog.live_ui();
+    let note = if live_ui {
+        "Native preferences are stored in decksplit-native.json (schema 1), separate from legacy decksplit-v4.json; invalid or newer-schema files are reported and never overwritten. No Minecraft launch occurs."
+    } else {
+        "Fixture mode never reads or writes native preferences. Live mode stores decksplit-native.json separately from legacy v4 state; Play remains a fixture simulation in M2."
+    };
+    let note_el = text(note)
+        .font(CAPTION)
+        .color(ui.p.text_muted)
+        .w_full()
+        .wrap();
+    let mut dialog = dialog_shell(
         "settings-dialog",
         "settings-dialog-title",
         "Settings",
@@ -144,119 +342,24 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
         "dialog.settings.close",
         "Close",
         ui,
-    )
-    .child(
-        text("Fixture tools")
-            .font(LABEL)
-            .color(ui.p.text_secondary),
-    )
-    .child(
-        col()
-            .w_full()
-            .padding(14.0)
-            .gap(10.0)
-            .radius(12.0)
-            .fill(ui.p.surface_raised)
-            .border(1.0, ui.p.separator)
-            .child(
-                row()
-                    .w_full()
-                    .center_y()
-                    .justify_between()
-                    .gap(12.0)
-                    .child(
-                        col()
-                            .grow(1.0)
-                            .shrink()
-                            .min_w(0.0)
-                            .gap(2.0)
-                            .child(
-                                text("Simulate launch failure on next Play")
-                                    .font(BODY_MED)
-                                    .color(ui.p.text_primary),
-                            )
-                            .child(
-                                text("Play records a simulated failed startup instead of a running session. Nothing ever launches.")
-                                    .font(CAPTION)
-                                    .color(ui.p.text_secondary)
-                                    .wrap(),
-                            ),
-                    )
-                    .child(toggle),
-            )
-            .child(el().w_full().h(1.0).fill(ui.p.separator))
-            .child(
-                row()
-                    .w_full()
-                    .center_y()
-                    .justify_between()
-                    .gap(12.0)
-                    .child(
-                        col()
-                            .grow(1.0)
-                            .shrink()
-                            .min_w(0.0)
-                            .gap(2.0)
-                            .child(
-                                text("Reconnect offline fixture controllers")
-                                    .font(BODY_MED)
-                                    .color(ui.p.text_primary),
-                            )
-                            .child(
-                                text("Simulated hotplug: reconnects fixture controllers that are currently offline. No device access.")
-                                    .font(CAPTION)
-                                    .color(ui.p.text_secondary)
-                                    .wrap(),
-                            ),
-                    )
-                    .child(
-                        secondary_button(
-                            "dialog.settings.reconnect",
-                            "Reconnect",
-                            ui,
-                        )
-                        .on_press(|s: &mut State, tx: &mut Tx| s.reconnect_fixture_controllers(tx)),
-                    ),
-            )
-            .child(el().w_full().h(1.0).fill(ui.p.separator))
-            .child(
-                row()
-                    .w_full()
-                    .center_y()
-                    .justify_between()
-                    .gap(12.0)
-                    .child(
-                        col()
-                            .grow(1.0)
-                            .shrink()
-                            .min_w(0.0)
-                            .gap(2.0)
-                            .child(
-                                text("Reset fixture state")
-                                    .font(BODY_MED)
-                                    .color(ui.p.text_primary),
-                            )
-                            .child(
-                                text("Restores default fixture packs, players, layout, server, overlays and failure flag.")
-                                    .font(CAPTION)
-                                    .color(ui.p.text_secondary)
-                                    .wrap(),
-                            ),
-                    )
-                    .child(
-                        secondary_button("dialog.settings.reset", "Reset fixture", ui)
-                            .on_press(|s: &mut State, tx: &mut Tx| s.reset_fixture(tx)),
-                    ),
-            ),
-    )
-    .child(
-        text("M1.5 has no persisted settings and no filesystem root override. Native preferences and Prism root selection arrive in M2/M6.")
-            .font(CAPTION)
-            .color(ui.p.text_muted)
-            .w_full()
-            .wrap(),
-    )
-    .child(
+    );
+    if live_ui {
+        let mut content = col().w_full().gap(12.0).child(catalog_settings_card(s, ui));
+        content = content.child(tools_label).child(tools_card).child(note_el);
+        dialog = dialog.child(
+            col()
+                .key("settings-body-scroll")
+                .w_full()
+                .max_h(if ui.compact() { 360.0 } else { 540.0 })
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(content),
+        );
+    } else {
+        dialog = dialog.child(tools_label).child(tools_card).child(note_el);
+    }
+    let dialog = dialog.child(
         row().w_full().justify_end().child(
             secondary_button("dialog.settings.done", "Done", ui)
                 .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),

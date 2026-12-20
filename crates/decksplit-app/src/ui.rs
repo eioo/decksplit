@@ -1,6 +1,6 @@
 //! Responsive metrics and reusable neutral widgets for the DeckSplit lobby.
 
-use rune::{Color, Cursor, El, TextStyle, el, icon as rune_icon, row, text};
+use rune::{Color, Cursor, El, Image, SurfaceFit, TextStyle, el, icon as rune_icon, row, text};
 
 use crate::theme::{self, Palette};
 
@@ -177,7 +177,15 @@ pub fn brand_mark(ui: &Ui, size: f32) -> El {
         )
 }
 
-pub fn pack_icon(name: &str, ui: &Ui, size: f32) -> El {
+pub fn pack_icon(name: &str, image: Option<&Image>, ui: &Ui, size: f32) -> El {
+    if let Some(image) = image {
+        return el()
+            .size(size, size)
+            .radius(14.0)
+            .fill(ui.p.surface_raised)
+            .border(1.0, ui.p.border_subtle)
+            .pixels_fit(image.pixels(), SurfaceFit::Fit);
+    }
     let initial = name
         .chars()
         .find(|c| c.is_alphanumeric())

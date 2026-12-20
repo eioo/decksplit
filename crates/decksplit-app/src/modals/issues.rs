@@ -37,7 +37,7 @@ fn el_icon(icon_def: &'static rune::Icon, color: rune::Color) -> El {
 }
 
 pub(super) fn issues_modal(s: &State, ui: &Ui) -> El {
-    let (blockers, warnings, diagnostics) = fatal_validation_summary(&s.lobby);
+    let (blockers, warnings, diagnostics) = fatal_validation_summary(s);
     let mut body = col().key("issues-list").w_full().gap(10.0);
     if blockers.is_empty() && warnings.is_empty() && diagnostics.is_empty() {
         body = body.child(
@@ -113,71 +113,117 @@ pub(super) fn issues_modal(s: &State, ui: &Ui) -> El {
         diagnostics.len()
     );
 
-    let dialog = dialog_shell(
-        "issues-dialog",
-        "issues-dialog-title",
-        "Readiness details",
-        620.0,
-        s.modal_opener(),
-        "dialog.issues.close",
-        "Close",
-        ui,
-    )
-    .child(
-        text(summary)
-            .key("issues-summary")
-            .font(CAPTION_MED)
-            .color(if blockers.is_empty() {
+    let mut details = col()
+        .w_full()
+        .padding(12.0)
+        .gap(4.0)
+        .radius(10.0)
+        .fill(ui.p.surface_raised)
+        .border(1.0, ui.p.separator)
+        .child(
+            text("Technical details")
+                .font(LABEL)
+                .color(ui.p.text_secondary),
+        )
+        .child(
+            text(format!("Output reference: 1280×800 · {geometry}"))
+                .key("issues-geometry")
+                .font(MONO)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
+        )
+        .child(
+            text(format!("Selected pack stable ID: {selected_id}"))
+                .key("issues-pack-id")
+                .font(MONO)
+                .color(ui.p.text_muted)
+                .w_full()
+                .wrap(),
+        );
+    if s.catalog.live_ui() {
+        details = details
+            .child(
+                text(format!(
+                    "Catalog root: {} (source: {})",
+                    s.catalog.root.display(),
+                    s.catalog.root_source
+                ))
+                .key("issues-catalog-root")
+                .font(MONO)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
+            )
+            .child(
+                text(format!(
+                    "Catalog status: {}",
+                    s.catalog.status_headline(s.lobby.packs.len())
+                ))
+                .key("issues-catalog-status")
+                .font(MONO)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
+            )
+            .child(
+                text(format!(
+                    "Native preferences: {}",
+                    s.catalog.prefs_status_label()
+                ))
+                .key("issues-prefs")
+                .font(MONO)
+                .color(ui.p.text_muted)
+                .w_full()
+                .wrap(),
+            );
+    }
+    let note = if s.catalog.live_ui() {
+        "M2 read-only catalog: Prism metadata and legacy v4 state are never modified; no game launch occurs. Play remains a fixture simulation."
+    } else {
+        "Fixture only: validation is the same pure core policy used by Play; no launch, device capture or Prism access occurs."
+    };
+    details = details.child(
+        text(note)
+            .font(CAPTION)
+            .color(ui.p.text_muted)
+            .w_full()
+            .wrap(),
+    );
+
+    let dialog =
+        dialog_shell(
+            "issues-dialog",
+            "issues-dialog-title",
+            "Readiness details",
+            620.0,
+            s.modal_opener(),
+            "dialog.issues.close",
+            "Close",
+            ui,
+        )
+        .child(text(summary).key("issues-summary").font(CAPTION_MED).color(
+            if blockers.is_empty() {
                 ui.p.text_secondary
             } else {
                 ui.p.error
-            }),
-    )
-    .child(
-        col()
-            .w_full()
-            .max_h(if ui.compact() { 240.0 } else { 320.0 })
-            .scroll(ScrollSpec { stick_bottom: false })
-            .child(body),
-    )
-    .child(
-        col()
-            .w_full()
-            .padding(12.0)
-            .gap(4.0)
-            .radius(10.0)
-            .fill(ui.p.surface_raised)
-            .border(1.0, ui.p.separator)
-            .child(text("Technical details").font(LABEL).color(ui.p.text_secondary))
-            .child(
-                text(format!("Output reference: 1280×800 · {geometry}"))
-                    .key("issues-geometry")
-                    .font(MONO)
-                    .color(ui.p.text_secondary)
-                    .w_full()
-                    .wrap(),
-            )
-            .child(
-                text(format!("Selected pack stable ID: {selected_id}"))
-                    .key("issues-pack-id")
-                    .font(MONO)
-                    .color(ui.p.text_muted)
-                    .w_full()
-                    .wrap(),
-            )
-            .child(
-                text("Fixture only: validation is the same pure core policy used by Play; no launch, device capture or Prism access occurs.")
-                    .font(CAPTION)
-                    .color(ui.p.text_muted)
-                    .w_full()
-                    .wrap(),
+            },
+        ))
+        .child(
+            col()
+                .w_full()
+                .max_h(if ui.compact() { 240.0 } else { 320.0 })
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(body),
+        )
+        .child(details)
+        .child(
+            row().w_full().justify_end().child(
+                secondary_button("dialog.issues.done", "Done", ui)
+                    .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),
             ),
-    )
-    .child(
-        row().w_full().justify_end().child(
-            secondary_button("dialog.issues.done", "Done", ui)
-                .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),
-        ),
-    );
+        );
     modal_backdrop("issues-backdrop", ui, dialog)
 }

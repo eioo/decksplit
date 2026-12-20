@@ -1,25 +1,40 @@
-//! Compact app header with original wordmark, fixture indicator and Settings entry.
+//! Compact app header with original wordmark, mode indicator and Settings entry.
 
 use crate::model::{Overlay, State};
 use crate::theme::icons;
 use crate::ui::{BUTTON_SMALL, CAPTION_MED, Ui, WORDMARK, brand_mark, focusable, icon};
 use rune::{El, el, row, text};
 
-pub fn header(ui: &Ui) -> El {
+pub fn header(s: &State, ui: &Ui) -> El {
     let mark = brand_mark(ui, if ui.comfortable() { 38.0 } else { 34.0 });
-    let fixture = el()
-        .key("fixture-indicator")
+    let (indicator_key, indicator_label, indicator_text, tone) = if s.catalog.live_ui() {
+        (
+            "catalog-indicator",
+            "Read-only Prism catalog — no game is launched",
+            "Read-only Prism",
+            ui.p.success,
+        )
+    } else {
+        (
+            "fixture-indicator",
+            "Fixture mode — no game is launched and no devices are accessed",
+            "Fixture mode",
+            ui.p.warning,
+        )
+    };
+    let indicator = el()
+        .key(indicator_key)
         .role("status")
-        .label("Fixture mode — no game is launched and no devices are accessed")
+        .label(indicator_label)
         .px(12.0)
         .py(6.0)
         .gap(7.0)
         .center_y()
         .radius(999.0)
         .fill(ui.p.surface_raised)
-        .border(1.0, ui.p.warning.alpha(0.35))
-        .child(el().size(8.0, 8.0).radius(4.0).fill(ui.p.warning))
-        .child(text("Fixture mode").font(CAPTION_MED).color(ui.p.warning));
+        .border(1.0, tone.alpha(0.35))
+        .child(el().size(8.0, 8.0).radius(4.0).fill(tone))
+        .child(text(indicator_text).font(CAPTION_MED).color(tone));
 
     let settings = focusable("settings", "Open settings menu", ui)
         .h(if ui.comfortable() { 44.0 } else { 40.0 })
@@ -56,7 +71,7 @@ pub fn header(ui: &Ui) -> El {
                         .font(WORDMARK)
                         .color(ui.p.text_primary),
                 )
-                .child(fixture),
+                .child(indicator),
         )
         .child(settings);
 

@@ -300,6 +300,11 @@ impl LobbyState {
                     "{}: Controlify was not detected. In-game controller support may be missing; launch is still allowed.",
                     pack.name
                 ));
+            } else if pack.controlify.is_none() {
+                warnings.push(format!(
+                    "{}: Controlify status is unknown until mod metadata is scanned. In-game controller support may be missing; launch is still allowed.",
+                    pack.name
+                ));
             }
             if self.selected_pack_is_duplicate_name() {
                 warnings.push(format!(

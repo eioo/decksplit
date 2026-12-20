@@ -1,7 +1,10 @@
 //! Deterministic fixture scenes used by the Rune scene selector and headless tools.
 
-use decksplit_core::{Controller, ControllerBinding, Player, SessionState};
+use decksplit_core::geometry::LayoutChoice;
+use decksplit_core::{BasePack, Controller, ControllerBinding, Player, SessionState};
+use decksplit_prism::{CatalogIssue, NativePreferences, PackPreference};
 
+use crate::catalog::{CatalogStatus, CatalogUi};
 use crate::model::{DetailsView, Overlay, State};
 
 fn four_player_fixture(state: &mut State) {
@@ -328,4 +331,165 @@ pub fn scene_logs(s: &mut State) {
 pub fn scene_about(s: &mut State) {
     *s = State::default();
     s.open_overlay(Overlay::About);
+}
+
+fn synthetic_packs(include_duplicate: bool) -> Vec<BasePack> {
+    let mut packs = vec![
+        BasePack {
+            id: "fabulously-optimized-main".into(),
+            name: "Fabulously Optimized".into(),
+            minecraft: "Minecraft 26.1".into(),
+            loader: "Fabric".into(),
+            controlify: None,
+        },
+        BasePack {
+            id: "tekkit-main".into(),
+            name: "Tekkit".into(),
+            minecraft: "Minecraft 1.21.1".into(),
+            loader: "NeoForge".into(),
+            controlify: None,
+        },
+    ];
+    if include_duplicate {
+        packs.push(BasePack {
+            id: "fabulously-optimized-copy".into(),
+            name: "Fabulously Optimized".into(),
+            minecraft: "Minecraft 26.1".into(),
+            loader: "Fabric".into(),
+            controlify: None,
+        });
+    }
+    packs
+}
+
+fn synthetic_catalog_ready(include_duplicate: bool) -> State {
+    let mut s = State {
+        catalog: CatalogUi::synthetic(
+            "/home/deck/partydeck-minecraft",
+            "default ~/partydeck-minecraft",
+        ),
+        events: vec!["Synthetic read-only Prism catalog preview — no filesystem access.".into()],
+        ..State::default()
+    };
+    s.catalog.status = CatalogStatus::Ready;
+    s.catalog.prism_exe = Some("PrismLauncher".into());
+    s.catalog.generated_skipped = 2;
+    s.catalog.prefs_loaded = true;
+    s.catalog.prefs_file_present = Some(true);
+    let mut prefs = NativePreferences {
+        last_base_id: Some("fabulously-optimized-main".into()),
+        ..NativePreferences::default()
+    };
+    prefs.pack_preferences.insert(
+        "fabulously-optimized-main".into(),
+        PackPreference {
+            layout: LayoutChoice::Automatic,
+            server: Some("192.168.1.20:25565".into()),
+        },
+    );
+    s.catalog.prefs = prefs;
+    s.lobby.packs = synthetic_packs(include_duplicate);
+    s.lobby.selected_pack = Some("fabulously-optimized-main".into());
+    s.lobby.layout = LayoutChoice::Automatic;
+    s.lobby.server = "192.168.1.20:25565".into();
+    s.server_input = rune::TextEdit::new("192.168.1.20:25565");
+    s.lobby.last_validation = None;
+    s
+}
+
+fn synthetic_catalog_unavailable(status: CatalogStatus) -> State {
+    let mut s = State {
+        catalog: CatalogUi::synthetic(
+            "/home/deck/partydeck-minecraft",
+            "default ~/partydeck-minecraft",
+        ),
+        events: vec!["Synthetic Prism catalog state preview — no filesystem access.".into()],
+        ..State::default()
+    };
+    s.catalog.status = status;
+    s.catalog.prefs_loaded = true;
+    s.catalog.prefs_file_present = Some(false);
+    s.lobby.packs.clear();
+    s.lobby.selected_pack = None;
+    s.lobby.layout = LayoutChoice::Automatic;
+    s.lobby.server.clear();
+    s.server_input = rune::TextEdit::new("");
+    s.lobby.last_validation = None;
+    s
+}
+
+pub fn scene_catalog_ready(s: &mut State) {
+    *s = synthetic_catalog_ready(false);
+    s.log("Synthetic catalog ready: 2 base packs, 2 generated IDs hidden, Controlify unknown");
+}
+
+pub fn scene_catalog_loading(s: &mut State) {
+    *s = synthetic_catalog_unavailable(CatalogStatus::Loading);
+    s.catalog.prefs_loaded = false;
+    s.catalog.prefs_file_present = None;
+    s.log("Synthetic catalog loading: read-only background scan in progress");
+}
+
+pub fn scene_catalog_missing_root(s: &mut State) {
+    *s = synthetic_catalog_unavailable(CatalogStatus::MissingRoot);
+    s.log("Synthetic catalog missing root state");
+}
+
+pub fn scene_catalog_missing_prism(s: &mut State) {
+    *s = synthetic_catalog_unavailable(CatalogStatus::MissingPrism);
+    s.log("Synthetic catalog missing PrismLauncher folder state");
+}
+
+pub fn scene_catalog_missing_instances(s: &mut State) {
+    *s = synthetic_catalog_unavailable(CatalogStatus::MissingInstances);
+    s.log("Synthetic catalog missing instances folder state");
+}
+
+pub fn scene_catalog_stale(s: &mut State) {
+    *s = synthetic_catalog_ready(false);
+    s.catalog.generated_skipped = 2;
+    s.catalog.invalid_skipped = 1;
+    s.catalog.stale_note = Some(
+        "Saved last pack ID \"old-removed-pack\" was not found in the catalog; selected fabulously-optimized-main."
+            .into(),
+    );
+    s.catalog.issues = vec![CatalogIssue {
+        instance_id: Some("invalid-json".into()),
+        message: "missing instance.cfg; not a Prism instance".into(),
+    }];
+    s.log("Synthetic catalog stale preference plus skipped invalid instance");
+}
+
+pub fn scene_catalog_invalid(s: &mut State) {
+    *s = synthetic_catalog_unavailable(CatalogStatus::Error(
+        "Cannot read /home/deck/partydeck-minecraft/PrismLauncher/instances: Permission denied"
+            .into(),
+    ));
+    s.log("Synthetic catalog scan error state");
+}
+
+pub fn scene_catalog_prefs_error(s: &mut State) {
+    *s = synthetic_catalog_ready(false);
+    s.catalog.prefs = NativePreferences::default();
+    s.catalog.prefs_loaded = false;
+    s.catalog.prefs_file_present = None;
+    s.catalog.prefs_error = Some(
+        "Invalid preferences JSON: expected value at line 1 column 1; existing file protected"
+            .into(),
+    );
+    s.log("Synthetic native preferences error: existing file is reported and never overwritten");
+}
+
+pub fn scene_catalog_pack_picker(s: &mut State) {
+    *s = synthetic_catalog_ready(true);
+    s.open_overlay(Overlay::PackPicker);
+    s.log(
+        "Synthetic catalog picker: duplicate names disambiguated by stable ID; Controlify unknown",
+    );
+}
+
+pub fn scene_catalog_open_prism(s: &mut State) {
+    *s = synthetic_catalog_ready(false);
+    s.open_overlay(Overlay::OpenPrism);
+    s.log("Synthetic Open Prism preview: portable executable detection only; no process launch");
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Render every committed DeckSplit fixture scene at the M1.5 target sizes.
+"""Render every committed DeckSplit scene at the M2 target sizes.
 
 Writes PNG and element-tree outputs at exact logical pixels (`--scale 1`) plus a
 manifest, and verifies PNG dimensions, tree viewport and tree scale.
 
 Usage:
-    python3 scripts/headless/scenes.py [--bin target/debug/decksplit-app] [--out artifacts/m1.5/final/scenes]
+    python3 scripts/headless/scenes.py [--bin target/debug/decksplit-app] [--out artifacts/m2/final/scenes]
 """
 
 from __future__ import annotations
@@ -48,6 +48,16 @@ SCENES = [
     "settings",
     "logs",
     "about",
+    "catalog-ready",
+    "catalog-loading",
+    "catalog-missing-root",
+    "catalog-missing-prism",
+    "catalog-missing-instances",
+    "catalog-stale",
+    "catalog-invalid",
+    "catalog-prefs-error",
+    "catalog-pack-picker",
+    "catalog-open-prism",
 ]
 SIZES = ["1280x800", "1280x720", "800x600"]
 EXTRA_SIZES = [
@@ -68,7 +78,7 @@ def png_size(path: Path) -> tuple[int, int]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bin", default=str(ROOT / "target/debug/decksplit-app"))
-    parser.add_argument("--out", default=str(ROOT / "artifacts/m1.5/final/scenes"))
+    parser.add_argument("--out", default=str(ROOT / "artifacts/m2/final/scenes"))
     args = parser.parse_args()
 
     binary = Path(args.bin)

@@ -3,8 +3,12 @@
 //! All real decisions (validation, bindings, geometry) live in `decksplit-core`; this layer only
 //! holds Rune text-edit state, transient overlay/focus state and the fixture event log.
 
+use std::path::PathBuf;
+
 use decksplit_core::{LobbyState, PaletteAssignment, fixtures};
 use rune::{TextEdit, Tx};
+
+use crate::catalog::CatalogUi;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DetailsView {
@@ -33,6 +37,7 @@ pub enum Overlay {
 
 pub struct State {
     pub lobby: LobbyState,
+    pub catalog: CatalogUi,
     pub server_input: TextEdit,
     pub overlay: Option<Overlay>,
     pub opener: String,
@@ -51,6 +56,7 @@ impl Default for State {
         let palette = PaletteAssignment::from_players(lobby.players.iter().map(|p| p.id.as_str()));
         Self {
             lobby,
+            catalog: CatalogUi::fixture(),
             server_input,
             overlay: None,
             opener: "settings".into(),
@@ -68,6 +74,26 @@ impl Default for State {
 }
 
 impl State {
+    /// Initial state for a real launch: read-only Prism catalog plus persisted native preferences.
+    /// Players/controllers remain the deterministic M1.5 fixtures until M3.
+    pub fn live(root: PathBuf, root_source: impl Into<String>) -> Self {
+        let mut state = Self::default();
+        let root_source = root_source.into();
+        state.catalog = CatalogUi::live(root.clone(), root_source.clone());
+        state.lobby.packs.clear();
+        state.lobby.selected_pack = None;
+        state.lobby.layout = decksplit_core::LayoutChoice::Automatic;
+        state.lobby.server.clear();
+        state.server_input = TextEdit::new("");
+        state.lobby.last_validation = None;
+        state.events = vec![format!(
+            "Live read-only Prism catalog mode — root {} (source: {}); players/controllers remain fixtures until M3; no game launch.",
+            root.display(),
+            root_source
+        )];
+        state
+    }
+
     pub fn log(&mut self, message: impl Into<String>) {
         self.events.push(message.into());
         if self.events.len() > 80 {
@@ -187,6 +213,12 @@ impl State {
     pub fn modal_opener(&self) -> String {
         self.opener.clone()
     }
+}
+
+pub fn poll(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
+    let focus = initial_focus_poll(s, seconds, tx);
+    let catalog = crate::catalog::poll_catalog(s, tx);
+    focus || catalog
 }
 
 /// One-time deterministic initial-focus rule for the main lobby/session.

@@ -1,7 +1,7 @@
 //! Deterministic fixture actions. None of these touch real processes, devices, files or networks.
+//! Live catalog and preference actions live in `catalog_actions.rs`.
 
-use decksplit_core::geometry::LayoutChoice;
-use decksplit_core::{ServerDraft, SessionState};
+use decksplit_core::SessionState;
 use rune::{LiveRegion, Tx};
 
 use crate::model::{DetailsView, Overlay, State};
@@ -174,26 +174,6 @@ impl State {
         }
     }
 
-    pub fn choose_pack(&mut self, pack_id: &str, tx: &mut Tx) {
-        let name = self
-            .lobby
-            .packs
-            .iter()
-            .find(|p| p.id == pack_id)
-            .map(|p| p.name.clone());
-        if self.lobby.select_pack(pack_id) {
-            if let Some(name) = name {
-                self.log(format!("Selected pack {name} by stable ID {pack_id}"));
-            }
-            self.overlay = None;
-            self.modal_error = None;
-            tx.focus("pack.change", true);
-            tx.instant();
-        } else {
-            self.modal_error = Some(format!("Unknown pack ID: {pack_id}"));
-        }
-    }
-
     pub fn load_sample_catalog(&mut self) {
         let base = decksplit_core::fixtures::lobby();
         self.lobby.packs = base.packs;
@@ -207,19 +187,6 @@ impl State {
         }
         self.lobby.last_validation = None;
         self.log("Loaded sample fixture catalog (3 base instances)");
-    }
-
-    pub fn select_layout(&mut self, layout: LayoutChoice) {
-        match self.lobby.select_layout(layout) {
-            Ok(()) => {
-                self.layout_error = None;
-                self.log(format!("Layout set to {}", layout.label()));
-            }
-            Err(reason) => {
-                self.layout_error = Some(reason.to_string());
-                self.log(format!("Layout rejected: {reason}"));
-            }
-        }
     }
 
     fn first_swap_target(&self, player_id: &str) -> Option<String> {
@@ -305,30 +272,6 @@ impl State {
                 let opener = self.opener.clone();
                 tx.focus(opener, true);
                 tx.announce("Screen positions swapped.", LiveRegion::Polite);
-                tx.instant();
-            }
-            Err(message) => {
-                self.modal_error = Some(message.clone());
-                tx.announce(message, LiveRegion::Assertive);
-            }
-        }
-    }
-
-    pub fn apply_connection(&mut self, tx: &mut Tx) {
-        let mut draft = ServerDraft::new("");
-        draft.edit(self.server_input.text.clone());
-        match draft.applied_value() {
-            Ok(value) => {
-                let was_lan = value.is_empty();
-                self.lobby.set_server(value.clone());
-                if was_lan {
-                    self.log("Server cleared — manual LAN (no forced server)");
-                } else {
-                    self.log(format!("Server set to {value} (fixture preference only)"));
-                }
-                self.overlay = None;
-                self.modal_error = None;
-                tx.focus("connection.open", true);
                 tx.instant();
             }
             Err(message) => {

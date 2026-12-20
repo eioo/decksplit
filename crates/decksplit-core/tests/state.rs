@@ -290,6 +290,21 @@ fn missing_controlify_is_warning_not_blocker() {
 }
 
 #[test]
+fn unknown_controlify_status_is_nonblocking_warning() {
+    let mut state = base();
+    state.packs[0].controlify = None;
+    assert!(state.select_pack("fabulously-optimized-main"));
+    let v = state.validate();
+    assert!(v.is_ready());
+    assert!(v.blockers.is_empty());
+    assert!(
+        v.warnings
+            .iter()
+            .any(|w| w.contains("Controlify status is unknown"))
+    );
+}
+
+#[test]
 fn no_packs_blocks_play_and_play_does_not_run() {
     let mut state = base();
     state.packs.clear();

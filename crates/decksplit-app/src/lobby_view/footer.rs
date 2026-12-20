@@ -92,7 +92,7 @@ fn play_button(s: &State, ready: bool, first_blocker: &str, ui: &Ui) -> El {
 }
 
 pub fn footer(s: &State, ui: &Ui) -> El {
-    let (blockers, warnings, diagnostics) = fatal_validation_summary(&s.lobby);
+    let (blockers, warnings, diagnostics) = fatal_validation_summary(s);
     let ready = blockers.is_empty();
     let active = s.lobby.active_slot_count();
     let layout_label = crate::labels::resolved_layout_label(s.lobby.layout, active);

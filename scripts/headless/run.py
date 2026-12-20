@@ -1,24 +1,42 @@
 #!/usr/bin/env python3
 """Run DeckSplit's scripted headless interaction checks.
 
-Each scenario drives the real native Rune app through `--script` (the pinned Rune
-headless input format), writes a PNG and element tree at the script's `end` mark,
-and asserts the resulting fixture state through the rendered tree.
+Fixture scenes use `--scene` with deterministic state and no I/O. M2 catalog scenes
+preview live states synthetically; live checks copy `fixtures/prism-root` to a
+temporary directory and drive the real `--root` catalog worker, refresh and
+preference persistence without touching the repository fixture.
 
 Usage:
-    python3 scripts/headless/run.py [--bin target/debug/decksplit-app] [--out artifacts/m1.5/scripts]
+    python3 scripts/headless/run.py [--bin target/debug/decksplit-app] [--out artifacts/m2/final/scripts]
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = Path(__file__).resolve().parent
+FIXTURE_ROOT = ROOT / "fixtures/prism-root"
+
+
+def dir_digest(path: Path) -> dict[str, str]:
+    entries: dict[str, str] = {}
+    for item in sorted(path.rglob("*")):
+        rel = str(item.relative_to(path))
+        if item.is_symlink():
+            entries[rel] = "symlink:" + os.readlink(item)
+        elif item.is_file():
+            entries[rel] = hashlib.sha256(item.read_bytes()).hexdigest()
+    return entries
 
 
 class Tree:
@@ -266,7 +284,9 @@ def verify(name: str, tree: Tree) -> None:
     elif name == "about_modal":
         check(tree.dialog_keys() == ["about-dialog"], "About dialog should open from settings menu")
         check(tree.has_text_containing("Rune, pinned git rev 711cf8162f4dd167c7c3a6d05b51ddc24c245e5d"), "Rune pin should be shown")
-        check(tree.has_text_containing("No Prism executable or catalog is read"), "Prism safety note missing")
+        check(tree.has_text_containing("M2 — read-only Prism catalog"), "M2 milestone should be shown")
+        check(tree.has_text_containing("Read-only discovery of PrismLauncher/instances"), "M2 read-only Prism note missing")
+        check(tree.has_key("about-details-scroll"), "About details should be scrollable on compact viewports")
     elif name == "open_prism":
         check(tree.dialog_keys() == ["open-prism-dialog"], "Open Prism should open fixture explanation")
         check(tree.has_text_containing("Prism Launcher was not opened"), "Open Prism must state simulation")
@@ -372,8 +392,258 @@ def verify(name: str, tree: Tree) -> None:
         check(not tree.has_key("session-failed"), "failure screen should close")
         check(tree.focused_key() == "play", "focus should return to Play in lobby")
         check(tree.has_key("footer"), "lobby footer should be restored")
+    elif name == "catalog_open_prism_preview":
+        check(tree.dialog_keys() == ["open-prism-dialog"], "synthetic Open Prism preview should open")
+        check(tree.has_text_containing("Open Prism starts only the detected portable Prism Launcher executable"), "live Open Prism safety text missing")
+        check(element(tree, "open-prism-root").get("text") == "/home/deck/partydeck-minecraft", "Open Prism should show managed root")
+        check(element(tree, "open-prism-executable").get("text") == "/home/deck/partydeck-minecraft/PrismLauncher/PrismLauncher", "Open Prism should show detected executable path")
+        check(not tree.has_key("session-running"), "Open Prism must not start a session or game")
+        check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should replace fixture indicator")
+    elif name == "catalog_picker_status":
+        check(tree.dialog_keys() == ["pack-dialog"], "catalog pack picker should be open")
+        root_text = element(tree, "dialog.pack_picker.catalog_root").get("text", "")
+        check("/home/deck/partydeck-minecraft" in root_text, "picker should show catalog root")
+        check(tree.has_key("dialog.pack_picker.refresh"), "picker should offer Refresh")
+        check(element(tree, "dialog.pack_picker.catalog_summary").get("text", "").startswith("Prism catalog ready · 3 base packs"), "picker catalog summary missing")
+        check(tree.has_text("Stable ID: fabulously-optimized-main"), "duplicate stable ID main should be shown intact")
+        check(tree.has_text("Stable ID: fabulously-optimized-copy"), "duplicate stable ID copy should be shown intact")
+        check(tree.has_text("Controlify: unknown"), "unknown Controlify status should be labeled in live catalog")
+        check(not tree.has_key("dialog.pack_picker.pick:decksplit-generated-1"), "generated player clone must not be listed")
+        check(not tree.has_key("dialog.pack_picker.pick:legacy-player-pack"), "legacy generated clone must not be listed")
+    elif name == "catalog_missing_root_blocked":
+        check(tree.dialog_keys() == ["issues-dialog"], "details should open for missing root")
+        check(tree.has_text_containing("Prism root not found at /home/deck/partydeck-minecraft"), "missing root blocker missing")
+        check(element(tree, "issues-catalog-root").get("text", "").startswith("Catalog root: /home/deck/partydeck-minecraft"), "issues should include catalog root")
+        check("Prism root not found" in element(tree, "issues-catalog-status").get("text", ""), "issues should include catalog status")
+        check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled while root is missing")
+    elif name == "catalog_invalid_blocked":
+        check(tree.dialog_keys() == ["issues-dialog"], "details should open for scan error")
+        check(tree.has_text_containing("Prism catalog scan failed: Cannot read"), "scan error blocker missing")
+        check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled on catalog error")
+        check(element(tree, "catalog-summary").get("text", "").startswith("Prism catalog unavailable"), "catalog error status missing")
+    elif name == "catalog_loading_blocked":
+        check(tree.dialog_keys() == ["issues-dialog"], "details should open while loading")
+        check(tree.has_text_containing("Prism catalog is scanning"), "loading blocker missing")
+        check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled while loading")
+        check(tree.has_text("Scanning read-only Prism catalog…"), "loading status summary missing")
+    elif name == "catalog_stale_details":
+        check(tree.dialog_keys() == ["issues-dialog"], "details should open for stale catalog")
+        check(tree.has_text_containing("Saved last pack ID \"old-removed-pack\" was not found"), "stale last-pack warning missing")
+        check(tree.has_text_containing("Prism catalog: invalid-json: missing instance.cfg"), "skipped invalid instance diagnostic missing")
+        check(tree.has_text_containing("Controlify status is unknown"), "unknown Controlify warning missing")
+        check(tree.has_key("catalog-stale") and tree.has_key("catalog-issues"), "status row should surface stale and issue details")
+        check("Prism catalog ready" in element(tree, "issues-catalog-status").get("text", ""), "stale catalog should still report ready")
+        check("unavailable" not in element(tree, "play").get("label", ""), "stale catalog must not block Play")
+    elif name == "catalog_prefs_error_details":
+        check(tree.dialog_keys() == ["issues-dialog"], "details should open for prefs error")
+        check(tree.has_text_containing("Native preferences: Invalid preferences JSON"), "prefs error warning missing from details")
+        check("existing file protected" in element(tree, "issues-prefs").get("text", ""), "prefs diagnostics should explain file protection")
+        check("existing file protected" in element(tree, "catalog-prefs").get("text", ""), "status row should explain prefs error")
+        check("unavailable" not in element(tree, "play").get("label", ""), "prefs error must not block Play or catalog")
+    elif name == "catalog_settings_live":
+        check(tree.dialog_keys() == ["settings-dialog"], "synthetic catalog Settings should open")
+        check(tree.has_key("settings-catalog"), "Settings should include Prism catalog card")
+        check("/home/deck/partydeck-minecraft" in element(tree, "settings-catalog-root").get("text", ""), "Settings card should show catalog root")
+        check("Prism catalog ready" in element(tree, "settings-catalog-summary").get("text", ""), "Settings card should show catalog summary")
+        check("Loaded · last pack fabulously-optimized-main" in element(tree, "settings-prefs").get("text", ""), "Settings card should show native prefs state")
+        check(tree.has_key("dialog.settings.refresh") and tree.has_key("dialog.settings.open_prism"), "Settings should offer Refresh catalog and Open Prism")
     else:
         raise AssertionError(f"no verifier for {name}")
+
+
+def verify_live(
+    case: str,
+    tree: Tree,
+    root: Path,
+    legacy_before: bytes | None,
+    exe_before: bytes | None,
+    invalid_before: bytes | None,
+) -> None:
+    if legacy_before is not None:
+        check(
+            (root / "decksplit-v4.json").read_bytes() == legacy_before,
+            "legacy decksplit-v4.json bytes must stay untouched",
+        )
+    if exe_before is not None:
+        check(
+            (root / "PrismLauncher/PrismLauncher").read_bytes() == exe_before,
+            "harmless Prism executable must not be modified",
+        )
+    prefs_path = root / "decksplit-native.json"
+
+    if case == "live_ready":
+        summary = element(tree, "catalog-summary").get("text", "")
+        check("Prism catalog ready" in summary, "live catalog should be ready")
+        check("4 base packs" in summary, "live catalog should list four base packs")
+        check("2 generated hidden" in summary, "generated/legacy player clones should be hidden")
+        check("1 invalid skipped" in summary and "1 issue" in summary, "invalid instance should be reported")
+        check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "first sorted base pack should be selected")
+        check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.1 · Fabric 0.17.3", "live metadata should come from mmc-pack.json")
+        check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should show")
+        check("fixture simulation only" in element(tree, "play").get("label", ""), "Play must stay fixture-only in M2")
+        check(not tree.has_key("session-running"), "M2 must not start a game")
+        check(prefs_path.exists(), "native preferences should be created in the managed root")
+        check((prefs_path.stat().st_mode & 0o777) == 0o600, "native preferences file should be mode 0600")
+        prefs = json.loads(prefs_path.read_text())
+        check(prefs.get("schema_version") == 1, "native prefs schema should be 1")
+        check(prefs.get("last_base_id") == "fabulously-optimized-copy", "first selected live pack should be persisted")
+        check(not (root / "decksplit-native.json").is_symlink(), "prefs should be a regular file")
+    elif case == "live_picker":
+        check(tree.dialog_keys() == ["pack-dialog"], "live pack picker should be open")
+        for pack_id in (
+            "fabulously-optimized-main",
+            "fabulously-optimized-copy",
+            "tekkit-main",
+            "renamed-base",
+        ):
+            check(tree.has_key(f"dialog.pack_picker.pick:{pack_id}"), f"base pack {pack_id} should be listed")
+        check(not tree.has_key("dialog.pack_picker.pick:decksplit-generated-1"), "generated player clone must be hidden in live picker")
+        check(not tree.has_key("dialog.pack_picker.pick:legacy-player-pack"), "legacy-registered clone must be hidden in live picker")
+        check(not tree.has_key("dialog.pack_picker.pick:invalid-json"), "invalid instance must not be listed")
+        check(tree.has_text("Stable ID: fabulously-optimized-main"), "live duplicate main stable ID should be visible")
+        check(tree.has_text("Stable ID: fabulously-optimized-copy"), "live duplicate copy stable ID should be visible")
+        check(tree.has_text("Controlify: unknown"), "live packs should label unknown Controlify status")
+        check(str(root) in element(tree, "dialog.pack_picker.catalog_root").get("text", ""), "picker should show live root")
+        check(tree.has_key("dialog.pack_picker.refresh"), "live picker should offer Refresh")
+    elif case == "live_prefs_switch":
+        check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "main pack should be selected at end")
+        check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.4.1 · Fabric 0.18.0", "main pack metadata should be active")
+        check(element(tree, "layout-resolved").get("text") == "Left / right", "per-pack layout should restore for main")
+        check(element(tree, "connection-title").get("text") == "192.168.1.50:25565", "per-pack server should restore for main")
+        check(tree.has_key("catalog-prefs") and "fabulously-optimized-main" in element(tree, "catalog-prefs").get("text", ""), "status row should show restored last pack")
+        check(tree.dialog_keys() == [], "switching should leave no modal open")
+        prefs = json.loads(prefs_path.read_text())
+        check(prefs.get("last_base_id") == "fabulously-optimized-main", "global last pack should persist")
+        main = prefs.get("pack_preferences", {}).get("fabulously-optimized-main", {})
+        check(main.get("layout") == "left_right", "main layout should persist")
+        check(main.get("server") == "192.168.1.50:25565", "main server should persist")
+        tekkit = prefs.get("pack_preferences", {}).get("tekkit-main", {})
+        check(tekkit.get("layout") == "automatic" and tekkit.get("server") is None, "tekkit should keep independent defaults")
+    elif case == "live_refresh":
+        check(tree.dialog_keys() == ["pack-dialog"], "refresh script should end in the pack picker")
+        check(tree.has_key("dialog.pack_picker.pick:new-base-pack"), "refresh after editing Prism should discover new base pack")
+        summary = element(tree, "dialog.pack_picker.catalog_summary").get("text", "")
+        check("5 base packs" in summary, "refresh should report five base packs")
+    elif case == "live_open_prism":
+        check(tree.dialog_keys() == ["logs-dialog"], "Open Prism success should be visible in event log")
+        check(tree.has_text_containing("Opened portable Prism Launcher via PrismLauncher"), "Open Prism success should be logged")
+        check(not tree.has_key("session-running"), "Open Prism must not launch Minecraft")
+    elif case == "live_open_prism_failure":
+        check(tree.dialog_keys() == ["open-prism-dialog"], "missing executable should open error dialog")
+        error = element(tree, "open-prism-error")
+        check(error.get("role") == "alert", "Open Prism failure should be an alert")
+        check("Portable Prism Launcher executable was not found" in error.get("text", ""), "missing executable reason should be shown")
+        check(not tree.has_key("session-running"), "failed Open Prism must not start anything")
+    elif case == "live_invalid_prefs":
+        check(prefs_path.read_bytes() == invalid_before, "invalid/unsupported native prefs file must never be overwritten")
+        check(element(tree, "pack-title").get("text") == "Tekkit", "pack switching should still work with invalid prefs")
+        prefs_text = element(tree, "catalog-prefs").get("text", "")
+        check("existing file protected" in prefs_text, "status row should report protected invalid prefs")
+        check("unavailable" not in element(tree, "play").get("label", ""), "prefs error must not block catalog use")
+    elif case == "live_missing_root":
+        check(not root.exists(), "missing root must not be created by scan or prefs save")
+        check(tree.dialog_keys() == ["issues-dialog"], "missing root details should open")
+        check(tree.has_text_containing(f"Prism root not found at {root}"), "missing root blocker should name the root")
+        check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play should be disabled for missing root")
+        check(str(root) in element(tree, "issues-catalog-root").get("text", ""), "issues should include missing root path")
+    else:
+        raise AssertionError(f"no live verifier for {case}")
+
+
+def run_live_cases(binary: Path, out_dir: Path):
+    manifest = []
+    failures = []
+    cases = [
+        ("live_ready", "m2_live_ready", "1280x800", "copy"),
+        ("live_picker", "m2_live_picker", "1280x800", "copy"),
+        ("live_picker", "m2_live_picker", "800x600", "copy"),
+        ("live_prefs_switch", "m2_live_prefs_switch", "1280x800", "copy"),
+        ("live_refresh", "m2_live_refresh", "1280x800", "copy"),
+        ("live_open_prism", "m2_live_open_prism", "1280x800", "copy"),
+        ("live_open_prism_failure", "m2_live_open_prism_failure", "1280x800", "no_exe"),
+        ("live_invalid_prefs", "m2_live_invalid_prefs", "1280x800", "invalid_prefs"),
+        ("live_missing_root", "m2_live_missing_root", "1280x800", "missing_root"),
+    ]
+    with tempfile.TemporaryDirectory(prefix="decksplit-m2-live-") as temp:
+        base = Path(temp)
+        for case, script_name, size, mode in cases:
+            stem = f"{case}-{size}"
+            root = base / stem
+            png = out_dir / f"{stem}.png"
+            tree_path = out_dir / f"{stem}.json"
+            legacy_before = None
+            exe_before = None
+            invalid_before = None
+            if mode != "missing_root":
+                shutil.copytree(FIXTURE_ROOT, root)
+                legacy_before = (root / "decksplit-v4.json").read_bytes()
+                if (root / "PrismLauncher/PrismLauncher").exists():
+                    exe_before = (root / "PrismLauncher/PrismLauncher").read_bytes()
+            if mode == "no_exe":
+                (root / "PrismLauncher/PrismLauncher").unlink()
+                exe_before = None
+            if mode == "invalid_prefs":
+                invalid_before = b'{"schema_version": 2}\n'
+                (root / "decksplit-native.json").write_bytes(invalid_before)
+
+            script = SCRIPTS / f"{script_name}.json"
+            cmd = [
+                str(binary),
+                "--root",
+                str(root),
+                "--size",
+                size,
+                "--scale",
+                "1",
+                "--snap",
+                str(png),
+                "--tree",
+                str(tree_path),
+                "--at",
+                "mark:end",
+                "--realtime",
+                "--script",
+                str(script),
+            ]
+            try:
+                if case == "live_refresh":
+                    proc = subprocess.Popen(
+                        cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+                    )
+                    time.sleep(0.6)
+                    instance = root / "PrismLauncher/instances/new-base-pack"
+                    instance.mkdir(parents=True)
+                    (instance / "instance.cfg").write_text("[General]\nname=New Base Pack\n")
+                    (instance / "mmc-pack.json").write_text(
+                        '{"components":[{"uid":"net.minecraft","version":"1.20.1"},'
+                        '{"uid":"net.fabricmc.fabric-loader","version":"0.15.0"}]}'
+                    )
+                    stdout, stderr = proc.communicate(timeout=30)
+                    result = subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+                else:
+                    result = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, timeout=30)
+                if result.returncode != 0:
+                    raise AssertionError(f"exit {result.returncode}: {result.stderr.strip()[-400:]}")
+                tree = Tree(tree_path)
+                expected = [float(v) for v in size.split("x")]
+                check(tree.viewport == expected, f"viewport {tree.viewport} != {expected}")
+                check(tree.scale == 1.0, f"expected exact-pixel scale 1, got {tree.scale}")
+                verify_live(case, tree, root, legacy_before, exe_before, invalid_before)
+            except (AssertionError, subprocess.TimeoutExpired) as error:
+                failures.append((stem, str(error)))
+                print(f"FAIL {stem}: {error}")
+                continue
+            manifest.append(
+                {
+                    "case": case,
+                    "scene": "(live)",
+                    "size": size,
+                    "png": str(png.relative_to(ROOT)),
+                    "tree": str(tree_path.relative_to(ROOT)),
+                }
+            )
+            print(f"PASS {stem}")
+    return manifest, failures
 
 
 CASES = [
@@ -427,13 +697,25 @@ CASES = [
     ("retry_failure", "launch-failure", "1280x800"),
     ("escape_stops_session", "default", "1280x800"),
     ("dismiss_failure", "launch-failure", "1280x800"),
+    ("catalog_open_prism_preview", "catalog-ready", "1280x800", "catalog_open_prism"),
+    ("catalog_picker_status", "catalog-pack-picker", "1280x800", "catalog_snapshot"),
+    ("catalog_picker_status", "catalog-pack-picker", "800x600", "catalog_snapshot"),
+    ("catalog_missing_root_blocked", "catalog-missing-root", "1280x800", "no_packs_blocked"),
+    ("catalog_missing_root_blocked", "catalog-missing-root", "800x600", "no_packs_blocked"),
+    ("catalog_invalid_blocked", "catalog-invalid", "1280x800", "no_packs_blocked"),
+    ("catalog_loading_blocked", "catalog-loading", "1280x800", "no_packs_blocked"),
+    ("catalog_stale_details", "catalog-stale", "1280x800", "issues_warning"),
+    ("catalog_stale_details", "catalog-stale", "800x600", "issues_warning"),
+    ("catalog_prefs_error_details", "catalog-prefs-error", "1280x800", "issues_warning"),
+    ("catalog_settings_live", "catalog-ready", "1280x800", "catalog_settings_open"),
+    ("catalog_settings_live", "catalog-ready", "800x600", "catalog_settings_open"),
 ]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bin", default=str(ROOT / "target/debug/decksplit-app"))
-    parser.add_argument("--out", default=str(ROOT / "artifacts/m1.5/final/scripts"))
+    parser.add_argument("--out", default=str(ROOT / "artifacts/m2/final/scripts"))
     args = parser.parse_args()
 
     binary = Path(args.bin)
@@ -444,11 +726,17 @@ def main() -> int:
     if not out_dir.is_absolute():
         out_dir = ROOT / out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
+    fixture_before = dir_digest(FIXTURE_ROOT)
 
     failures = []
     manifest = []
-    for name, scene, size in CASES:
-        script = SCRIPTS / f"{name}.json"
+    for case in CASES:
+        if len(case) == 4:
+            name, scene, size, script_name = case
+        else:
+            name, scene, size = case
+            script_name = name
+        script = SCRIPTS / f"{script_name}.json"
         stem = f"{name}-{size}"
         png = out_dir / f"{stem}.png"
         tree_path = out_dir / f"{stem}.json"
@@ -487,8 +775,16 @@ def main() -> int:
         manifest.append({"case": name, "scene": scene, "size": size, "png": str(png.relative_to(ROOT)), "tree": str(tree_path.relative_to(ROOT))})
         print(f"PASS {stem}")
 
+    live_manifest, live_failures = run_live_cases(binary, out_dir)
+    manifest.extend(live_manifest)
+    failures.extend(live_failures)
+    total = len(CASES) + len(live_manifest) + len(live_failures)
     (out_dir / "manifest.json").write_text(json.dumps({"checks": manifest}, indent=2) + "\n")
-    print(f"\n{len(manifest)}/{len(CASES)} scripted headless checks passed")
+    fixture_after = dir_digest(FIXTURE_ROOT)
+    if fixture_after != fixture_before:
+        failures.append(("fixture-root", "repository fixtures/prism-root was modified by headless checks"))
+        print("FAIL fixture-root: repository fixtures/prism-root was modified", file=sys.stderr)
+    print(f"\n{len(manifest)}/{total} scripted headless checks passed")
     if failures:
         for stem, message in failures:
             print(f"  FAILED {stem}: {message}", file=sys.stderr)

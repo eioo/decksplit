@@ -1,0 +1,12 @@
+{
+  "components": [
+    {
+      "uid": "net.minecraft",
+      "version": "1.21.1"
+    },
+    {
+      "uid": "net.neoforged.neoforge",
+      "version": "21.1.200"
+    }
+  ]
+}
