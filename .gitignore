@@ -1,0 +1,11 @@
+/target/
+/ref/rune/
+/ref/partydeck/
+**/__pycache__/
+*.local.sh
+*.local.json
+accounts.json
+*.log
+/screenshots/*.png
+/screenshots/*.json
+/artifacts/
