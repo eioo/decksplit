@@ -88,3 +88,26 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## Runtime downloader dependencies and Prism Launcher (post-M5)
+
+DeckSplit does not bundle or redistribute Prism Launcher. In live mode, when no portable Prism
+executable is present, the app may download the latest stable portable archive directly from the
+official Prism Launcher GitHub releases (<https://github.com/PrismLauncher/PrismLauncher/releases>)
+into the user's managed root. Prism Launcher is a separate project distributed under its own
+license and third-party notices (see upstream; GPL-3.0-or-later); users obtain it directly from
+upstream subject to those terms.
+
+The post-M5 installer adds these locked crates (see `Cargo.lock` for exact versions, transitive
+dependencies and checksums) used for HTTPS release lookup/download, gzip/tar extraction and
+streaming SHA-256 verification:
+
+- `ureq` 3.6.0 and `ureq-proto` 0.7.2 — MIT OR Apache-2.0.
+- `rustls` 0.23.49 — Apache-2.0 OR ISC OR MIT; `aws-lc-rs` 1.20.0 (and `aws-lc-sys`) — ISC AND
+  (Apache-2.0 OR ISC); `webpki-roots` 1.0.12 — CDLA-Permissive-2.0.
+- `flate2` 1.1.11 — MIT OR Apache-2.0.
+- `tar` 0.4.47 — MIT OR Apache-2.0.
+
+DeckSplit's streaming SHA-256 helper in `crates/decksplit-platform/src/sha256.rs` is original code.
+When packaging a release artifact, review `Cargo.lock`/crate license files for the full transitive
+set, especially the `aws-lc-rs`/`aws-lc-sys` crypto and TLS stack.

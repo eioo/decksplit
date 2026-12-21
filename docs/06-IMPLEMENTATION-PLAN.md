@@ -104,6 +104,35 @@ observations.
 
 **Implementation status (2026-12-21):** host-verifiable M5 scope implemented and verified with a maintained `backend/` copy of legacy v0.4.3 plus explicit-player `bridge.py`, Rune-independent `decksplit-runtime` session plan/parser and `decksplit-session-cli`, app live Play preparation/launch/cancel/clean-return/failure UI, and `scripts/session_smoke.py` using temporary fixtures, fake Prism/Java and direct-bwrap slots (see `docs/PROGRESS.md`). Real Prism accounts/fullscreen, actual Minecraft/Java launch and per-player lock through Java exit, two real clients on a server, physical Steam Deck/controllers, Gamescope/KWin Desktop/Gaming Mode and v4 coexistence hardware validation remain pending because no physical Deck/Prism/`gamescope` hardware was available on this host; fixture/synthetic Play remains simulation-only.
 
+## Post-M5 — automatic latest Prism Launcher setup (requested 2026-12-21)
+
+**Deliverable:** first live start (or any missing portable Prism executable) automatically obtains the
+latest stable Prism Launcher from official GitHub releases without bundling/redistributing Prism or
+touching existing user files, with visible progress, retryable failure and deterministic offline
+disable.
+
+- Implement `decksplit-prism` release lookup/parser and downloader/extractor: unique stable
+  non-draft/non-prerelease Linux x86-64 Qt6 portable `.tar.gz`, official origins, advertised size
+  and optional `sha256:` verification while streaming progress, safe archive path/symlink/special
+  file validation, shallowest executable selection, atomic fresh install to `<root>/PrismLauncher`
+  or skip-existing merge preserving existing files/`instances/`, rejection of symlinked/malformed
+  roots/targets and stale-attempt/error reporting. Reuse existing `flate2`/`tar`/`ureq` deps plus a
+  path dependency on `decksplit-platform` streaming SHA-256; no framework switch.
+- Integrate background installer worker/state into `decksplit-app` live catalog: auto-start once
+  when a live scan lacks `prism_exe`, progress phase/bytes in lobby, pack picker and Settings,
+  `Install Prism`/`Retry install` actions, `Installing`/`InstallFailed` catalog states, automatic
+  rescan on success, and `--no-prism-install`/`DECKSPLIT_NO_PRISM_INSTALL=1` disable.
+- Keep fixture/synthetic modes simulation-only (add `catalog-installing`/`catalog-install-failed`
+  previews and scripted retry check), pass `--no-prism-install` in deterministic live/headless
+  tests, and cover fresh install, merge/preserve, unsafe archive/link/target rejection, local HTTP
+  progress/digest/size verification and a real ignored GitHub download/extract test.
+
+**Implementation status (2026-12-21):** implemented and host-verified (real temporary-root GitHub
+download/extract with Prism 12.0.0, workspace tests 113 passed + 1 ignored, headless 92/92, scenes
+141/141; see `docs/PROGRESS.md`). Exit gate remains partial until a real Steam Deck run verifies
+first-start install/extraction and Prism's own first-run/account/Minecraft launch with the managed
+root; offline/future GitHub API changes surface as retryable install failures.
+
 ## M6 — persistence and advanced pack management
 
 **Deliverable:** robust repeat-session behavior plus existing v4 features.

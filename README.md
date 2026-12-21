@@ -1,4 +1,4 @@
-# DeckSplit native — M5 maintained bridge and isolated session preparation
+# DeckSplit native — M5 bridge/session preparation and automatic Prism Launcher install
 
 Original native Rust/Rune lobby for split-screen Minecraft on Steam Deck. **M5 adds a maintained
 explicit-player bridge over the legacy v0.4.3 backend, a session coordinator that invokes one bridge
@@ -7,6 +7,18 @@ behavior is preserved. The app no longer treats live Play as simulation-only: in
 validates the explicit players/devices/server, prepares isolated slots, streams bridge events and
 warnings, supports cancellation and clean return, and shows failures without leaving owned slots
 running. Fixture/synthetic Play remains a deterministic simulation.
+
+**Automatic Prism Launcher setup (post-M5):** on first live start (or whenever the managed
+`PrismLauncher/` folder/executable is missing), the app checks the latest stable Prism Launcher
+GitHub release, downloads the x86-64 Linux Qt6 portable archive in a background worker, verifies the
+upstream asset size and `sha256:` digest when supplied, and extracts it safely into
+`<root>/PrismLauncher/`. Progress is shown in the catalog status; failures show a clear reason and a
+Retry install action, and success automatically rescans the catalog. Existing files under
+`PrismLauncher/` (for example `instances/`) are preserved when repairing missing runtime files; the
+installer rejects symlinked/unsafe targets and unsafe archive paths/symlinks and never overwrites an
+existing installation. `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` disables automatic and
+manual installer actions for deterministic offline/headless runs. No Prism Launcher binary is
+bundled or redistributed.
 
 Host verification uses temporary fixture roots, a fake Prism executable, a fake `java` process and
 explicit direct-bwrap slots; no real Minecraft/Java session was launched on this host. Real
@@ -22,18 +34,23 @@ changes or global key injection were added.
   No Rune/OS/process/global state.
 - `crates/decksplit-platform` — read-only Linux controller discovery and input: bounded path-safe
   sysfs scanning, physical-parent grouping (gamepad primary plus keyboard/mouse/hidraw/js
-  siblings), virtual/Steam Input duplicate classification, SHA-256 opaque fingerprints (domain
-  `decksplit-controller-v1`: serial/MAC-like unique at confidence 100, USB port + model fallback at
-  60, no reliable identity -> weak model hint never auto-bound), labeled replay fixtures and
-  read-only nonblocking evdev decoding. No grabs, permission changes or global key injection.
-- `crates/decksplit-prism` — pure Rust read-only Prism catalog + native preferences: root
-  resolution (`--root` > `DECKSPLIT_ROOT` > `~/partydeck-minecraft`), portable Prism executable
-  detection, `instance.cfg`/`mmc-pack.json` parsing, safe icon checks, generated/legacy clone
-  exclusion, duplicate-name disambiguation, deterministic sorting and locked/fsynced/atomic
-  `decksplit-native.json` schema 1 persistence. M3 remembers players and opaque controller
-  bindings with friendly disconnected labels; invalid/future/unsupported prefs files are reported
-  and never overwritten. Duplicate bindings for different players are kept so core surfaces a
-  conflict rather than silently sharing input.
+  siblings), virtual/Steam Input duplicate classification, streaming SHA-256 opaque fingerprints
+  (domain `decksplit-controller-v1`: serial/MAC-like unique at confidence 100, USB port + model
+  fallback at 60, no reliable identity -> weak model hint never auto-bound), labeled replay fixtures
+  and read-only nonblocking evdev decoding. No grabs, permission changes or global key injection.
+- `crates/decksplit-prism` — pure Rust read-only Prism catalog + native preferences + Prism
+  auto-installer: root resolution (`--root` > `DECKSPLIT_ROOT` > `~/partydeck-minecraft`), portable
+  Prism executable detection, `instance.cfg`/`mmc-pack.json` parsing, safe icon checks,
+  generated/legacy clone exclusion, duplicate-name disambiguation, deterministic sorting and
+  locked/fsynced/atomic `decksplit-native.json` schema 1 persistence. M3 remembers players and
+  opaque controller bindings with friendly disconnected labels; invalid/future/unsupported prefs
+  files are reported and never overwritten. Duplicate bindings for different players are kept so
+  core surfaces a conflict rather than silently sharing input. The post-M5 installer parses GitHub
+  releases JSON (`ureq`/rustls), selects a unique stable x86-64 Linux Qt6 portable `.tar.gz`,
+  streams download progress while hashing SHA-256, verifies size/digest, validates archive paths
+  and symlink targets before extraction (`flate2`/`tar`), chooses the shallowest executable and
+  atomically renames fresh installs or safely merges missing runtime files while preserving user
+  data in an existing `PrismLauncher/`.
 - `crates/decksplit-runtime` — Rune-independent runtime extracted from PartyDeck `v0.8.7-f` with
   attribution: pure Gamescope/Bubblewrap command and environment planner (`-W/-H`, `--backend=sdl`,
   `--display-index`, KBM flags, `--die-with-parent`, `--dev-bind / /`, `--tmpfs /tmp`,
@@ -57,14 +74,19 @@ changes or global key injection were added.
   new bridge code lives separately in `bridge.py`.
 - `crates/decksplit-app` — native Rune UI: live catalog/controller workers, remembered/replay
   assignments, navigation, capture modal, settings/logs/about, pack picker, layout/server
-  preflight, Open Prism (detected portable executable only), and M5 live Play: explicit validation
-  of players/controllers/server, isolated-slot preparation, bridge event/warning display,
-  cancellation with owned-group stop, automatic clean return to lobby, and a failure screen with
-  Return to lobby. Live session logs go to `<root>/v4-logs/decksplit-session`; bridge events/logs
-  exclude raw device paths/account tokens. `--bridge`/`DECKSPLIT_BRIDGE` selects the bridge script;
+  preflight, Open Prism (detected portable executable only), automatic Prism install progress /
+  failure / Retry UI, and M5 live Play: explicit validation of players/controllers/server,
+  isolated-slot preparation, bridge event/warning display, cancellation with owned-group stop,
+  automatic clean return to lobby, and a failure screen with Return to lobby. The background Prism
+  install worker starts once automatically when live scan finds no usable portable executable,
+  reports phase/progress (release lookup, download, checksum verify, extraction), rescans on
+  success and exposes `--no-prism-install`/`DECKSPLIT_NO_PRISM_INSTALL=1` for offline tests. Live
+  session logs go to `<root>/v4-logs/decksplit-session`; bridge events/logs exclude raw device
+  paths/account tokens. `--bridge`/`DECKSPLIT_BRIDGE` selects the bridge script;
   `--runtime-display direct|gamescope` (or `DECKSPLIT_RUNTIME_DISPLAY`) selects direct-bwrap test
   mode or the production Gamescope+KWin plan. Fixture mode and synthetic scenes remain
-  simulation-only. Default mode remains the self-contained fixture lobby.
+  simulation-only with no network or file access; default mode remains the self-contained fixture
+  lobby.
 - `fixtures/lobby.json` — synthetic packs/players/controllers (embedded; no runtime `ref/`
   dependency).
 - `fixtures/prism-root/` — synthetic Prism root for tests/local demos (duplicate names, icons,
@@ -72,9 +94,10 @@ changes or global key injection were added.
   to a temporary directory before live runs so repository fixtures stay untouched.
 - `fixtures/controllers/` — labeled replay JSON for live/hotplug/reorder/conflict/port-fallback/
   Bluetooth/virtual-duplicate coverage (metadata only; no device access). Copy before rewriting.
-- `scripts/headless/` — reproducible Rune headless scene renderer, 88 scripted interaction checks
-  (69 fixture/synthetic + 19 live `--root`) and 44 scenes (including synthetic `live-preparing`,
-  `live-running`, `live-failed` previews).
+- `scripts/headless/` — reproducible Rune headless scene renderer, 92 scripted interaction checks
+  (73 fixture/synthetic + 19 live `--root`) and 46 scenes (including synthetic `live-preparing`,
+  `live-running`, `live-failed`, `catalog-installing` and `catalog-install-failed` previews).
+  Live headless runs pass `--no-prism-install` so missing-root cases stay deterministic and offline.
 - `scripts/runtime_smoke.py` — local M4 direct-bwrap smoke checks writing evidence to gitignored
   `artifacts/m4/final/`.
 - `scripts/session_smoke.py` — local M5 session-coordinator smoke: two isolated direct-bwrap slots
@@ -95,13 +118,18 @@ cp -a fixtures/prism-root /tmp/decksplit-m5-root
 ./target/debug/decksplit-app --root /tmp/decksplit-m5-root \
   --controllers-fixture fixtures/controllers/m3-live.json \
   --runtime-display direct                    # live catalog/controllers + host bridge preview
-cargo test --workspace --locked               # 100 tests
+cargo test --workspace --locked               # 113 passed, 1 ignored real-GitHub install test
+cargo test -p decksplit-prism --test install installs_latest_prism_from_github -- --ignored --exact
 (cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack)  # 36 tests
-python3 scripts/headless/run.py               # 88 scripted headless checks
-python3 scripts/headless/scenes.py            # 135 scene PNG/tree artifacts (44 scenes)
+python3 scripts/headless/run.py               # 92 scripted headless checks
+python3 scripts/headless/scenes.py            # 141 scene PNG/tree artifacts (46 scenes)
 python3 scripts/runtime_smoke.py              # M4 direct-bwrap isolation/cancellation/forced cleanup
 python3 scripts/session_smoke.py              # M5 two-slot bridge session/cancellation
 ```
+
+The headless `run.py` live cases pass `--no-prism-install` automatically; the ignored install test
+downloads the current latest Prism Launcher portable archive from GitHub and verifies extraction
+into a temporary root. Do not leave automatic install enabled in offline deterministic tests.
 
 Live-mode example without touching repository fixtures:
 
@@ -110,6 +138,12 @@ cp -a fixtures/prism-root /tmp/decksplit-m5-root
 DECKSPLIT_ROOT=/tmp/decksplit-m5-root ./target/debug/decksplit-app \
   --controllers-fixture fixtures/controllers/m3-live.json
 ```
+
+On a fresh root without `PrismLauncher/PrismLauncher` (for example `--root /tmp/new-root`), live mode
+automatically downloads/extracts the latest stable Prism Launcher portable release into
+`<root>/PrismLauncher/`, then rescans. Pass `--no-prism-install` (or set
+`DECKSPLIT_NO_PRISM_INSTALL=1`) to disable that network install and show the normal missing-Prism
+state instead.
 
 Without `--controllers-fixture` (or `DECKSPLIT_CONTROLLERS_FIXTURE`), live mode reads host Linux
 sysfs and read-only nonblocking evdev nodes; it never grabs devices or changes permissions. Live
@@ -146,11 +180,16 @@ Rune/PartyDeck/v0.4.3 audit and hardware gaps. Generated `artifacts/` and `targe
   X/refresh in main/picker context. Navigation is dispatched as app-level Rune focus/semantic
   actions, not OS key injection. Live Assign waits for a deliberate new button press; held/repeat/
   release and taps on status rows cannot capture or confirm.
-- Prism scanning stays read-only. Legacy v4 state and Prism metadata are never modified by catalog
-  scans or controller discovery. Live Play delegates explicit-player preparation/launch to the
-  maintained bridge, which may update legacy v4 state and player instances within the managed root
-  to maintain v4 compatibility; no manual PartyDeck handler/.pd2 setup is required for the native
-  flow. `Open Prism` launches only a detected portable Prism executable.
+- Prism scanning stays read-only. Automatic Prism install is the only network action and only runs
+  in live mode when the portable executable is missing; it downloads only from the official
+  `https://github.com/PrismLauncher/PrismLauncher/releases` asset URLs selected by the parser,
+  verifies the advertised size and optional SHA-256 digest, and leaves existing user instances/files
+  intact when repairing a `PrismLauncher/` folder. Fixture/synthetic scenes and disabled-install
+  live runs never contact the network. Legacy v4 state and Prism metadata are never modified by
+  catalog scans or controller discovery. Live Play delegates explicit-player preparation/launch to
+  the maintained bridge, which may update legacy v4 state and player instances within the managed
+  root to maintain v4 compatibility; no manual PartyDeck handler/.pd2 setup is required for the
+  native flow. `Open Prism` launches only a detected portable Prism executable.
 - Controller evidence is stored only as opaque local SHA-256 fingerprints and friendly labels; raw
   serials, Bluetooth MACs and device paths are never persisted or logged. Virtual/Steam Input
   duplicates are ignored to prevent double slots; identity-less controllers always require
@@ -168,6 +207,10 @@ Rune/PartyDeck/v0.4.3 audit and hardware gaps. Generated `artifacts/` and `targe
   plan/contract tests locally. App live success is not headless-scripted against a deterministic
   synthetic event node; session success is verified by runtime/session tests and
   `scripts/session_smoke.py`, while app live headless checks cover deterministic failure/dismiss.
+  Automatic Prism install has host-verified real GitHub download (`installs_latest_prism_from_github`
+  ignored test and a temporary live missing-root headless run); it does not yet verify Prism's own
+  first-run instance creation, and offline/upstream API changes surface as a Retryable install
+  failure. Download size/hash verification relies on GitHub release JSON metadata when supplied.
 - Hardware validation (Steam Deck Desktop/Gaming Mode, built-in + external controllers, real Prism
   root/instances, Gamescope/KWin, bridge accounts/Minecraft launch/two-client play) is pending and
   listed in `docs/PROGRESS.md`.
@@ -176,4 +219,6 @@ Rune/PartyDeck/v0.4.3 audit and hardware gaps. Generated `artifacts/` and `targe
 
 DeckSplit source is MIT (`LICENSE`). Preserved reference notices and provenance are in
 `THIRD_PARTY_NOTICES.md` and `docs/REFERENCE-FINDINGS.md` (including the maintained backend copy
-provenance in `backend/README.md`).
+provenance in `backend/README.md`). Prism Launcher is downloaded at runtime from its official GitHub
+releases and is not bundled; new downloader crate licenses (`ureq`, rustls/aws-lc-rs, flate2, tar
+and their locked dependencies) are recorded via `Cargo.lock` and `THIRD_PARTY_NOTICES.md`.

@@ -1,4 +1,4 @@
-# Building and testing DeckSplit (M0–M5)
+# Building and testing DeckSplit (M0–M5 plus automatic Prism install)
 
 ## Scope and environment
 
@@ -14,13 +14,22 @@ and native preferences, live read-only controller discovery/navigation, and the 
 - app live Play preparation/launch/cancel/clean return/failure UI, while fixture/synthetic Play
   stays simulation-only.
 
+Post-M5 adds automatic/manual latest stable Prism Launcher portable installation in live mode when
+`<root>/PrismLauncher/PrismLauncher` (or `prismlauncher`) is missing: official GitHub release lookup,
+size/optional SHA-256 verification, streaming download, safe archive validation/extraction, progress
+and retryable failures, and preservation of existing user files in `PrismLauncher/`.
+
 Host verification uses temporary fixture roots, fake Prism/Java executables, synthetic evdev
 files and explicit direct-bwrap slots. No real Minecraft/Java session, real Prism account, Steam
-Deck/controller, Gamescope/KWin Desktop/Gaming Mode flow or physical input was validated. The app
-never grabs devices, changes permissions, injects global key events or modifies `ref/` or
-repository fixtures. Live Play delegates explicit-player preparation/launch to the maintained
-bridge, which may update legacy v4 state/player instances inside the managed root for compatibility;
-catalog scans and controller discovery remain read-only. Runtime/session CLI evidence goes only to
+Deck/controller, Gamescope/KWin Desktop/Gaming Mode flow or physical input was validated. Real
+latest-Prism download/extraction into a temporary root was verified against GitHub by the ignored
+install test and a live headless missing-root run; Prism's own first-run/account/Minecraft launch
+remains unvalidated. The app never grabs devices, changes permissions, injects global key events or
+modifies `ref/` or repository fixtures. Live Play delegates explicit-player preparation/launch to the
+maintained bridge, which may update legacy v4 state/player instances inside the managed root for
+compatibility; read-only scans/discovery never create a missing root, while the enabled live Prism
+installer may create `<root>/PrismLauncher` when repairing a fresh root. Deterministic headless/live
+tests pass `--no-prism-install` so they stay offline. Runtime/session CLI evidence goes only to
 requested/--out paths; generated `artifacts/` is gitignored.
 
 - Toolchain: `rust-toolchain.toml` pins Rust `1.99.1` with `clippy` and `rustfmt`. The verified
@@ -32,9 +41,11 @@ requested/--out paths; generated `artifacts/` is gitignored.
   `ref/` remains untouched and is not a runtime dependency.
 - Dependencies: workspace uses cached `serde`/`serde_json` and `libc 0.2` (`decksplit-platform`
   read-only nonblocking evdev fcntl; `decksplit-runtime` uses `libc` for owned process-group
-  signalling). M5 added the path dependency `decksplit-app` → `decksplit-runtime`; no heavy
-  dependency or framework switch was added. Host M5 checks also need `python3` and the maintained
-  backend under `backend/` (stdlib only).
+  signalling). M5 added the path dependency `decksplit-app` → `decksplit-runtime`. The post-M5 Prism
+  installer adds `ureq 3.6` (default rustls/aws-lc-rs provider + webpki-roots), `flate2`, `tar 0.4`
+  and path dependency `decksplit-prism` → `decksplit-platform` for streaming SHA-256. No framework
+  switch; `Cargo.lock` is committed and all checks run with `--locked`. Host M5 checks also need
+  `python3` and the maintained backend under `backend/` (stdlib only).
 - M4/M5 host tools: local direct-bwrap checks require `bwrap` (Bubblewrap); the runtime probe
   optionally uses `xdpyinfo` to report actual display dimensions when available. `gamescope` is
   required only for `--display gamescope` (absent on the verified host; `--display gamescope`
@@ -50,7 +61,10 @@ requested/--out paths; generated `artifacts/` is gitignored.
   packages with sudo as part of these instructions; use a workstation that already has required
   runtime libraries or document a missing dependency instead.
 - Network is needed on a fresh machine to fetch the pinned Rune git revision and crates; a warmed
-  Cargo cache or offline vendoring can be used later. No framework substitution is intended.
+  Cargo cache or offline vendoring can be used later. No framework substitution is intended. At
+  runtime the only network action is the live-mode Prism installer (official GitHub releases only);
+  disable it with `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` (or any non-`0` value) for
+  offline/deterministic runs. The real-GitHub ignored test needs network access.
 
 ## Baseline reference checks (read-only)
 
@@ -86,18 +100,22 @@ cargo build --workspace --release --locked
 cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack && cd ..
 ```
 
-Expected/verified M5 results:
+Expected/verified M5 + post-M5 results:
 
 - `cargo fmt --all -- --check`: clean.
-- `cargo test --workspace --locked`: **100 passed** (22 suites) — app 10 (catalog generation,
-  controller replay/hotplug/reorder/reconnect, virtual/ambiguous filtering, port fallback/conflict,
-  live prefs round-trip, held/repeat capture suppression, nav back/refresh precedence, plus 3 M5
-  session request/event/cancellation/failure tests); 17 `decksplit-core` unit tests; 20 core
-  `tests/state.rs`; 5 core `tests/matching.rs`; 6 `decksplit-platform` unit + 5 fixture replay; 16
-  `decksplit-prism`; **21 `decksplit-runtime`** (3 `process` unit, 7 `tests/plan_contract.rs`, 2
-  `tests/isolation.rs`, 5 `tests/supervision.rs`, and **4 new `tests/session.rs`** covering
-  explicit-alias isolated two-slot bridge runs, validation/dry-run/plan edges, allowlisted event/
-  exit parsing, and cancellation).
+- `cargo test --workspace --locked`: **113 passed, 1 ignored** (23 suites) — app 13 (the 10 M1–M5
+  app tests plus 3 `catalog_install` tests covering disabled auto-install/action visibility, phase/
+  progress/stale-attempt handling, and retryable failure state); core 42 (17 unit, 20
+  `tests/state.rs`, 5 `tests/matching.rs`); platform 12 (7 unit including streaming SHA-256 chunk
+  boundary, 5 fixture replay); prism 25 passed + 1 ignored (4 release-parser unit, 7 catalog, 6
+  preferences, 3 root, 5 installer integration tests, and 1 ignored real-GitHub download/extract
+  test); **21 `decksplit-runtime`** (3 `process` unit, 7 `tests/plan_contract.rs`, 2
+  `tests/isolation.rs`, 5 `tests/supervision.rs`, **4 `tests/session.rs`**).
+- `cargo test -p decksplit-prism --test install installs_latest_prism_from_github -- --ignored --exact`:
+  **1 passed** against live GitHub (verified 2026-12-21: latest observed release 12.0.0, portable
+  archive 54,091,075 bytes, SHA-256 `2a3e849fa41c1b19721c13d8b9a4058eb883ba75bcd8986982811fbb5b4390bb`,
+  extracted into a temporary root and removed afterward). This network test is intentionally ignored
+  in the normal workspace run.
 - `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean, no issues.
 - `cargo build --workspace --locked`: debug binaries include `target/debug/decksplit-app`,
   `decksplit-runtime-cli`, `decksplit-slot-probe`, `decksplit-session-cli`.
@@ -131,6 +149,31 @@ through app-level Rune focus/semantic actions; it does not inject OS key events 
 generation/root tokens, shows base packs only (excluding generated `decksplit-*` IDs and legacy
 v4 registered player IDs), accepts per-pack layout/server and global last-pack edits, and
 `Open Prism` launches only a detected portable executable.
+
+When a live scan finds no usable portable executable, the app automatically starts one background
+Prism install unless `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` (any non-`0` value) is
+set. The installer:
+
+- queries `https://github.com/PrismLauncher/PrismLauncher/releases`, selects the newest stable
+  non-draft/non-prerelease tag with exactly one matching x86-64 Linux Qt6 portable `.tar.gz`
+  (`PrismLauncher-Linux-(x86_64-)?Qt6-Portable-*.tar.gz`, case-insensitive; rejects `999999`,
+  ambiguous assets, non-official download origins, invalid/unsafe names and missing size metadata);
+- downloads in the background with progress (release lookup, download bytes/percent, SHA-256 verify,
+  extraction), checks the advertised asset size and verifies `sha256:` when provided in release
+  metadata;
+- validates every archive path and symlink target (no absolute/traversal/special-file entries or
+  symlink escapes) before extracting to staging, chooses the shallowest executable
+  `PrismLauncher`/`prismlauncher`, rejects symlinked/malformed managed roots/targets, and atomically
+  renames a fresh install into `<root>/PrismLauncher`; an existing target without an executable is
+  safely merged with skip-existing semantics so `instances/`, configs and overrides are preserved;
+- reports failures in the catalog status with a reason and a `Retry install` action (also `Install
+  Prism` in lobby/pack picker/Settings), and rescans on success.
+
+Fixture/synthetic modes never touch the network; synthetic `catalog-installing` and
+`catalog-install-failed` scenes simulate progress/failure and the retry key only logs that no
+network/file access occurs. Read-only scan/prefs behavior is unchanged: scanning/saving never
+creates a missing root; only the enabled live installer creates `<root>/PrismLauncher` (and parent
+root directories) when missing.
 
 Controller source selection in live mode: `--controllers-fixture PATH`,
 `--controllers-fixture=PATH` or `DECKSPLIT_CONTROLLERS_FIXTURE=PATH` replays labeled JSON fixture
@@ -175,11 +218,34 @@ generated clone (`decksplit-generated-1`), a legacy-registered clone (`legacy-pl
 invalid `mmc-pack.json` (`invalid-json`) and a harmless executable stand-in
 (`PrismLauncher/PrismLauncher`, `exit 0`). See `fixtures/prism-root/README.md`. Controller
 fixtures under `fixtures/controllers/` are metadata-only replay data and never open devices.
-Missing root, missing Prism executable, missing instances, stale last pack, invalid instance,
-invalid/future/unsupported native prefs, conflicts, port fallback, ambiguity, virtual duplicates
-and M5 session failure/dismiss are exercised by tests and synthetic/live scenes; prefs files that
-cannot be loaded are reported and never overwritten, and scanning/saving never creates a missing
-root.
+Missing root, missing Prism executable, installing progress/failure/retry, missing instances,
+stale last pack, invalid instance, invalid/future/unsupported native prefs, conflicts, port
+fallback, ambiguity, virtual duplicates and M5 session failure/dismiss are exercised by tests and
+synthetic/live scenes; prefs files that cannot be loaded are reported and never overwritten.
+Headless/live cases run with `--no-prism-install` so missing-root cases assert the root is not
+created and the install action stays hidden.
+
+### Automatic Prism install verification (post-M5)
+
+```bash
+cargo test -p decksplit-prism --test install --locked          # 5 pass, 1 ignored
+cargo test -p decksplit-prism --test install installs_latest_prism_from_github -- --ignored --exact
+# manual live headless missing-root check (downloads/extracts latest Prism once, then rescans):
+./target/debug/decksplit-app --root /tmp/decksplit-auto-root \
+  --controllers-fixture fixtures/controllers/m3-live.json --runtime-display direct \
+  --size 1280x800 --scale 1 --tree /tmp/decksplit-auto-tree.json --at mark:end --realtime \
+  --script /tmp/decksplit-wait.json   # script: {"events":[{"t":8.0,"type":"mark","name":"end"}]}
+ls /tmp/decksplit-auto-root/PrismLauncher/PrismLauncher
+rm -rf /tmp/decksplit-auto-root /tmp/decksplit-auto-tree.json
+```
+
+Installer integration tests cover fresh install, merge/preserve/already-installed behavior,
+ambiguous/unsafe layout, malicious archive paths/symlinks/special files and symlinked targets,
+and a local HTTP server exercising progress, digest/size verification and staging cleanup. On
+2026-12-21 the manual missing-root live run downloaded Prism 12.0.0 into
+`/tmp/decksplit-auto-root/PrismLauncher/PrismLauncher`, rescanned to `MissingInstances`, and left no
+staging directories. Add `--no-prism-install` to any deterministic/offline run; never point a live
+run at repository fixtures.
 
 ## Maintained backend bridge (M5)
 
@@ -310,14 +376,14 @@ performs no launch):
 The scripts use Rune's real headless renderer/layout engine with pinned Rune tools. Commands
 explicitly pass `--scale 1` so PNG pixel dimensions equal logical viewport sizes.
 
-### Scene screenshots and trees (135 artifacts, 44 scenes)
+### Scene screenshots and trees (141 artifacts, 46 scenes)
 
 ```bash
 cargo build -p decksplit-app --locked
 python3 scripts/headless/scenes.py
 ```
 
-This runs 44 scenes at `1280x800`, `1280x720` and `800x600`, plus `default`, `four-players` and
+This runs 46 scenes at `1280x800`, `1280x720` and `800x600`, plus `default`, `four-players` and
 `left-right` at `1920x1080`, writing:
 
 - `artifacts/m3/final/scenes/screenshots/<scene>-<size>.png`
@@ -328,14 +394,15 @@ Scene inventory: 28 fixture scenes (`default`, `left-right`, `four-players`, `th
 `one-player`, `no-players`, `no-packs`, `ambiguous`, `disconnected`, `warning`, `long-names`,
 `swapped`, `player-details`, `player-swap`, `swap-confirm`, `assignment`, `assignment-conflict`,
 `join`, `connection`, `issues`, `open-prism`, `menu`, `running`, `launch-failure`, `pack-picker`,
-`settings`, `logs`, `about`); 10 M2 synthetic catalog scenes (`catalog-ready`, `catalog-loading`,
-`catalog-missing-root`, `catalog-missing-prism`, `catalog-missing-instances`, `catalog-stale`,
-`catalog-invalid`, `catalog-prefs-error`, `catalog-pack-picker`, `catalog-open-prism`); 3 M3
-controller scenes (`controller-conflict`, `controller-port`, `controllers-virtual`); and 3 M5
-synthetic live-session previews (`live-preparing`, `live-running`, `live-failed`; no process/slot
-launch). The script verifies PNG header dimensions, tree `viewport` and `scale == 1.0`. Verified
-result: **135/135 scene artifacts rendered at scale 1**. `artifacts/` and `target/` are ignored by
-git; these are generated evidence for review.
+`settings`, `logs`, `about`); 12 M2/post-M5 synthetic catalog scenes (`catalog-ready`,
+`catalog-loading`, `catalog-missing-root`, `catalog-missing-prism`, `catalog-missing-instances`,
+`catalog-installing`, `catalog-install-failed`, `catalog-stale`, `catalog-invalid`,
+`catalog-prefs-error`, `catalog-pack-picker`, `catalog-open-prism`); 3 M3 controller scenes
+(`controller-conflict`, `controller-port`, `controllers-virtual`); and 3 M5 synthetic live-session
+previews (`live-preparing`, `live-running`, `live-failed`; no process/slot launch). The script
+verifies PNG header dimensions, tree `viewport` and `scale == 1.0`. Verified result: **141/141 scene
+artifacts rendered at scale 1**. `artifacts/` and `target/` are ignored by git; these are generated
+evidence for review.
 
 Equivalent single-scene command:
 
@@ -345,7 +412,7 @@ Equivalent single-scene command:
 ./target/debug/decksplit-app --list-scenes
 ```
 
-### Scripted interaction checks (88 checks: 69 synthetic/fixture + 19 live)
+### Scripted interaction checks (92 checks: 73 synthetic/fixture + 19 live)
 
 ```bash
 python3 scripts/headless/run.py
@@ -353,15 +420,19 @@ python3 scripts/headless/run.py
 
 `scripts/headless/run.py` drives each scenario JSON in `scripts/headless/*.json` through Rune's
 `--script` virtual-clock input (taps, keys, typed text, marks) and asserts resulting PNG/tree state
-at `--at mark:end` across requested sizes. Verified result: **88/88 scripted headless checks
+at `--at mark:end` across requested sizes. Verified result: **92/92 scripted headless checks
 passed**. Outputs go to `artifacts/m3/final/scripts/<case>-<size>.png`, `.json` and
 `manifest.json`.
 
-Coverage includes all M1.5/M2/M3 fixture and catalog interactions plus 3 synthetic M5 live session
-previews (`live_preparing`, `live_running`, `live_failed`). The 19 live `--root` cases run with
-`--realtime` against temporary copies of `fixtures/prism-root` and temporary controller replay
-JSON (never repository fixtures; digests are checked unchanged before/after the whole suite) with
-preseeded native prefs containing only opaque hashed fingerprints and mode `0600`. They verify:
+Coverage includes all M1.5/M2/M3 fixture and catalog interactions, 3 synthetic M5 live session
+previews (`live_preparing`, `live_running`, `live_failed`), and 4 post-M5 synthetic Prism install
+checks: `catalog_installing_progress` at 1280×800/800×600 (progress phase, Play disabled, Refresh
+kept, install action hidden during install) and `catalog_install_failed_retry` at 1280×800/800×600
+(failure reason, `Retry install` action, synthetic retry logs simulation with no network/file
+access, Play blocked). The 19 live `--root` cases run with `--realtime`, `--no-prism-install`,
+temporary copies of `fixtures/prism-root` and temporary controller replay JSON (never repository
+fixtures; digests are checked unchanged before/after the whole suite) with preseeded native prefs
+containing only opaque hashed fingerprints and mode `0600`. They verify:
 
 - initial live scan ready with 4 base packs, 2 generated/legacy clones hidden, 1 invalid skipped;
   `catalog-indicator` header, footer controller hints, two remembered connected players and
@@ -374,7 +445,8 @@ preseeded native prefs containing only opaque hashed fingerprints and mode `0600
   modal and spawns nothing;
 - invalid/future native prefs reported in status row and original bytes untouched; bindings stay
   empty so Play is blocked by missing controller assignment, not the prefs error;
-- missing root is not created, blocks Play and names the root in Issues;
+- missing root is not created (with `--no-prism-install`), blocks Play, names the root in Issues and
+  hides the `Install Prism` action;
 - Settings controllers card shows source, `2 connected · 2 remembered · 0 ignored virtual`, owners
   and Rescan/Refresh actions;
 - hotplug/reorder rewrites the temp replay to reversed event41/42, empty snapshot, then reversed
@@ -426,8 +498,14 @@ cases and live session success/cancel are covered by pure/app/runtime unit/integ
 `scripts/session_smoke.py`; real hardware controller input and real Minecraft/Prism launch remain
 pending Steam Deck validation.
 
-## Review checklist for M3/M4/M5
+## Review checklist for M3/M4/M5/post-M5
 
+- Confirm automatic Prism install boundaries: only live mode with missing portable executable and
+  installer enabled; official GitHub releases only; stable non-draft/non-prerelease unique Linux
+  x86-64 Qt6 portable `.tar.gz`; verified size/optional `sha256:` digest with progress; safe
+  path/symlink/special-file archive validation; skip-existing merge preserves `instances/` and
+  existing files; no overwrite of an existing install; failures retryable; fixture/synthetic reports
+  no network/file I/O; headless/live tests pass `--no-prism-install`. No Prism binary is bundled.
 - Confirm live Play behavior and limits: live mode validates explicit players/devices/server and
   invokes the maintained bridge per isolated slot; Controlify absence warns but launches; cancel
   stops owned groups; failure/return cleans up; fixture/synthetic Play stays simulation-only. No
@@ -441,17 +519,20 @@ pending Steam Deck validation.
   parity exception.
 - Confirm read-only treatment of Prism/legacy during catalog scanning and controller discovery;
   only native `decksplit-native.json` schema 1 is written atomically (mode `0600`) and invalid/
-  future files are never overwritten. Live Play may update legacy v4 state/player clones inside
-  the managed root through the bridge for v4 compatibility; never point runs at repository
-  fixtures.
+  future files are never overwritten. The enabled live Prism installer may create/populate
+  `<root>/PrismLauncher` when the portable executable is missing while preserving existing user
+  files; Live Play may update legacy v4 state/player clones inside the managed root through the
+  bridge for v4 compatibility; never point runs at repository fixtures.
 - Confirm controller identity rules: serial/unique confidence 100, port fallback 60 with warning,
   ambiguous identity-less controllers never auto-bound/persisted, conflicts never shared, virtual/
   Steam Input duplicates ignored to prevent double slots.
-- Inspect scene/script evidence under `artifacts/m3/final/` (especially `live-preparing`,
-  `live-running`, `live-failed`, `live_play_failure-1280x800`, `live_play_dismiss-1280x800`,
-  `live_settings_controllers`, `live_hotplug_reorder`, `live_conflict_preseed`,
-  `live_port_fallback`, `live_virtual_*`, `live_ambiguous`, `live_assign_waiting`) and M4/M5
-  runtime evidence under `artifacts/m4/final/` and `artifacts/m5/final/`.
+- Inspect scene/script evidence under `artifacts/m3/final/` (especially `catalog-installing-*`,
+  `catalog-install-failed-*`, `catalog_installing_progress-*`, `catalog_install_failed_retry-*`,
+  `live-preparing`, `live-running`, `live-failed`, `live_play_failure-1280x800`,
+  `live_play_dismiss-1280x800`, `live_settings_controllers`, `live_hotplug_reorder`,
+  `live_conflict_preseed`, `live_port_fallback`, `live_virtual_*`, `live_ambiguous`,
+  `live_assign_waiting`) and M4/M5 runtime evidence under `artifacts/m4/final/` and
+  `artifacts/m5/final/`.
 - Re-run Cargo checks, backend tests, `scripts/runtime_smoke.py`, `scripts/session_smoke.py`, and
   both Python headless scripts above. Confirm PartyDeck attribution/provenance and verbatim KWin
   scripts; KWin DBus/Gaming Mode commands are plan-only locally.
@@ -465,7 +546,10 @@ pending Steam Deck validation.
   coexistence, real Minecraft/fullscreen/account chooser behavior and real two-client gameplay
   remain pending hardware validation. Real controller enumeration/hotplug, physical
   capture/navigation, audio isolation, Gamescope/KWin/Gaming Mode and Prism bridge Java-lock
-  behavior remain unverified.
+  behavior remain unverified. Latest Prism download/extraction was host-verified against live GitHub
+  on 2026-12-21, but Prism first-run instance creation/account chooser/Minecraft launch after
+  auto-install is not yet hardware-validated; upstream API/asset layout changes surface as a
+  retryable install failure, and size/digest verification relies on release metadata when supplied.
 - `gamescope` is not installed on verification host, so real nested-display panel validation and
   Desktop/Gaming Mode launch are pending; KWin DBus script integration and focus/return are
   plan/contract-tested only and were deliberately not executed. Host has an unrelated desktop
@@ -474,7 +558,9 @@ pending Steam Deck validation.
   against a deterministic synthetic event node; failure/dismiss is headless-tested.
 - `decksplit.py` remains above 500 lines as a documented verbatim legacy exception; new M5 code is
   split across `bridge.py`, runtime `session{,_cli}.rs`, and app session modules. `scenes.rs` was
-  restored to its pre-M5 575-line size by moving live synthetic scenes to `scenes_live.rs`.
+  restored to its pre-M5 575-line size by moving live synthetic scenes to `scenes_live.rs`. Post-M5
+  installer modules stay under 500 lines: app `catalog_install.rs` 438, prism `release.rs` 411,
+  `archive.rs` 317, `install.rs` 281, `tests/install.rs` 414, platform `sha256.rs` 182.
 - Upstream Rune workspace hello smoke is blocked by `psychoscript` dependency auth mismatch (see
   `docs/REFERENCE-FINDINGS.md`); this does not affect building the pinned Rune dependency here.
   Keep blocker visible; do not change global git config.

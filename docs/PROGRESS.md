@@ -5,8 +5,10 @@ fixture-only; M2 adds a read-only Prism catalog and native preference persistenc
 M3 adds read-only controller discovery/navigation; M4 adds runtime isolation verified locally in
 direct-bwrap test mode; M5 adds the maintained explicit-player bridge, session coordinator and app
 live Play preparation/launch/cancel/return verified on the host with temporary fixtures, fake
-Prism/Java and direct-bwrap slots. Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation
-remains pending.
+Prism/Java and direct-bwrap slots. Post-M5 adds automatic latest stable Prism Launcher download and
+safe extraction into `<root>/PrismLauncher` on live start when the portable executable is missing,
+host-verified against live GitHub and a temporary missing-root run. Actual
+Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
 
 ## M0 — 2026-12-20 / initial audit commit
 
@@ -737,3 +739,130 @@ remains pending.
 - **Next smallest task:** review host-verified M5; when Steam Deck/Prism/Gamescope hardware is
   available run the pending M5 hardware validation (one slot then two, real accounts/fullscreen/
   server/two-client play, v4 coexistence), then proceed to M6 persistence/pack management.
+
+## Post-M5 — 2026-12-21 / automatic latest Prism Launcher install (host-verified; hardware pending)
+
+- **Status:** complete for the requested host-verifiable feature; partial overall until a real Steam
+  Deck run validates first-start download/extraction and Prism's own first-run/account/Minecraft
+  launch. Live mode with missing portable Prism executable checks official GitHub releases, downloads
+  and verifies the latest stable x86-64 Linux Qt6 portable archive in a background worker, extracts
+  it safely into `<root>/PrismLauncher`, shows progress/retryable failure and rescans on success.
+  Deterministic/offline runs pass `--no-prism-install` (`DECKSPLIT_NO_PRISM_INSTALL=1`).
+- **Implemented:**
+  - `crates/decksplit-platform/src/sha256.rs`: streaming SHA-256 (`Sha256::update/finalize/
+    finalize_hex`) exported from `lib.rs`; existing `sha256_hex` wraps it; added chunk-boundary test.
+  - `crates/decksplit-prism/Cargo.toml`: uses existing `flate2 = "1"`, `tar = "0.4"`, `ureq = "3.5"`
+    (locked `ureq 3.6.0` with rustls/aws-lc-rs/webpki-roots) and new path dep `decksplit-platform`.
+  - `crates/decksplit-prism/src/release.rs` (411 lines, 4 tests): GitHub releases JSON model,
+    strict stable tag validation (`v`/semver shape, rejects `999999`), unique Linux x86-64 Qt6
+    portable `.tar.gz` asset selection (case-insensitive, rejects ambiguous assets, invalid/unsafe
+    names, non-official download origins, missing sizes/digests); `InstallError` with explicit
+    categories.
+  - `crates/decksplit-prism/src/install.rs` (281 lines): `InstallPhase` (`CheckingRelease`,
+    `Downloading{release,asset,downloaded,total}`, `Verifying`, `Extracting`), `prism_install_needed`
+    (missing root/target/executable; rejects symlinked/malformed managed root or `PrismLauncher`),
+    `install_latest_prism`/`install_prism_release`/`install_prism_archive`; ureq download streaming
+    progress and hashing, verifies upstream size and optional `sha256:` digest, stages under managed
+    root with stale staging cleanup.
+  - `crates/decksplit-prism/src/archive.rs` (317 lines): validates every archive path/symlink target
+    (no absolute/traversal/special files or escaping links), extracts via `tar::Entry::unpack_in`,
+    chooses shallowest executable `PrismLauncher`/`prismlauncher`, rejects ambiguous layouts,
+    atomically renames a fresh install into `<root>/PrismLauncher`, or safely merges skip-existing
+    missing runtime files into an existing target so `instances/`, configs and custom files are
+    preserved; refuses symlinked/malformed targets. `root.rs` exposes `PRISM_EXECUTABLES` crate-wide.
+  - `crates/decksplit-prism/tests/install.rs` (414 lines): 5 passing integration tests + 1 ignored
+    real-GitHub test covering fresh install, merge/preserve/`AlreadyInstalled`, ambiguous layout,
+    malicious archive/traversal/symlink/special-file/target rejection, local HTTP progress/size/
+    SHA-256 checks and live GitHub download/extract.
+  - `crates/decksplit-app/src/catalog_install.rs` (438 lines incl. 3 unit tests): `PrismInstallState`
+    (`Idle`, `Installing`, `Failed`), `PrismInstallDone`, event/inbox, waker, phase/progress labels,
+    worker spawn, auto-start once when a live scan lacks `prism_exe`, manual `Install Prism`/`Retry
+    install` action, stale-attempt ignoring and polling; fixture/synthetic retry logs simulation only
+    without network/file I/O.
+  - `crates/decksplit-app/src/catalog.rs` (338 lines): adds `CatalogStatus::Installing` and
+    `InstallFailed(String)`, `CatalogUi.install`, install status titles/details/summary/headline/
+    tone/blockers, progress label and install/retry action visibility (hidden when disabled or during
+    install/ready states). `catalog_runtime.rs` (411 lines): install setup/waker, auto trigger after
+    scans, preserves `Installing` across rescans and triggers rescan on success. `model.rs`/`main.rs`:
+    live state enable flag, polls install worker, parses `--no-prism-install`/non-empty non-`0`
+    `DECKSPLIT_NO_PRISM_INSTALL`, registers synthetic scenes; `session_runtime_tests.rs` updated
+    `State::live` call.
+  - App UI: `lobby_view/pack.rs` (426 lines), `modals/pack_picker.rs` (298), `modals/settings.rs`
+    (424) show install progress and Install/Retry actions; `catalog.rs` helpers; `scenes_live.rs`
+    (109) adds synthetic `catalog-installing` (Downloading 25.0/50.0 MiB) and
+    `catalog-install-failed` (network unavailable) previews; `scenes.rs` unchanged 575-line existing
+    exception.
+  - Headless scripts: new `scripts/headless/catalog_install_retry.json`; `live_cases.py` passes
+    `--no-prism-install` to all 19 live cases and asserts missing root hides `pack.install_prism`;
+    `run.py`/`scenes.py`/`verify_scenes.py` cover the 2 new scenes (6 scene artifacts) and 4 new
+    synthetic script checks (install progress/disabled Play/Refresh retained/hidden install action,
+    failure reason/Retry/action log/Play blocked).
+  - Documentation: `README.md`, `docs/BUILD.md`, `docs/06-IMPLEMENTATION-PLAN.md`,
+    `THIRD_PARTY_NOTICES.md` (runtime-downloader crate licenses and Prism non-bundled notice) updated;
+    feature files stay under 500 lines.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo test --workspace --locked` → **113 passed, 1 ignored** (23 suites): app 13 (incl. 3
+    install state/worker tests), core 42 (17 unit + 5 matching + 20 state), platform 12 (7 unit incl.
+    streaming SHA-256 chunk boundary + 5 replay), prism 25 passed + 1 ignored (4 release parser, 7
+    catalog, 6 preferences, 3 root, 5 install integration), runtime 21.
+  - `cargo test -p decksplit-prism --test install installs_latest_prism_from_github -- --ignored --exact`
+    → **1 passed** (run twice earlier; latest observed GitHub release 12.0.0, archive 54,091,075
+    bytes, SHA-256 `2a3e849fa41c1b19721c13d8b9a4058eb883ba75bcd8986982811fbb5b4390bb`, extracted into
+    temp root and cleaned).
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo build --workspace --locked` and `cargo build --workspace --release --locked` → succeeded.
+  - `cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack` → **36 tests OK**.
+  - `python3 scripts/runtime_smoke.py` → **PASS** (two direct-bwrap slots, cancellation, forced
+    cleanup).
+  - `python3 scripts/session_smoke.py` → **PASS** (two-slot explicit-alias session and cancellation).
+  - `python3 scripts/headless/run.py` → **92/92 scripted headless checks passed** (73
+    fixture/synthetic + 19 live `--no-prism-install`).
+  - `python3 scripts/headless/scenes.py` → **141/141 scene artifacts rendered at scale 1** (46
+    scenes; includes `catalog-installing-*`, `catalog-install-failed-*`).
+  - Manual live missing-root headless smoke: `./target/debug/decksplit-app --root
+    /tmp/opencode/decksplit-auto-root --controllers-fixture fixtures/controllers/m3-live.json
+    --runtime-display direct --size 1280x800 --scale 1 --tree /tmp/opencode/auto-tree.json --at
+    mark:end --realtime --script /tmp/opencode/auto-wait.json` (8s mark, no `--no-prism-install`) →
+    exit 0; downloaded/extracted real Prism 12.0.0 into
+    `/tmp/opencode/decksplit-auto-root/PrismLauncher/PrismLauncher` (mode 0755); catalog rescanned to
+    `MissingInstances` naming `<root>/PrismLauncher/instances`; no `.decksplit-prism-install-*`
+    staging directory remained; temp root/tree/script removed afterward.
+  - `git diff -- fixtures` clean and before/after fixture digest check passed; `ref/rune` clean at
+    `711cf8162f4dd167c7c3a6d05b51ddc24c245e5d`; `ref/partydeck` clean at
+    `f5168d47f6254d04127fbbcc4d5fd385e44bf24b`.
+- **Screenshot/tree artifacts:** generated (gitignored) under `artifacts/m3/final/` including new
+  scene PNG/tree pairs for `catalog-installing-{1280x800,1280x720,800x600}` and
+  `catalog-install-failed-*`, plus scripted outputs
+  `catalog_installing_progress-{1280x800,800x600}.*` and
+  `catalog_install_failed_retry-{1280x800,800x600}.*`; updated manifests 141 scene artifacts and 92
+  scripted checks.
+- **Actual hardware tests (or pending):** not performed (no physical Steam Deck/hardware or real
+  Prism account available). Pending: first-start network install and binary launch on Steam Deck,
+  Prism first-run instance creation/account chooser, real Minecraft launch after auto-install, and
+  update/repair behavior against a real existing PrismLauncher folder while Prism is not running.
+- **Decisions/deviations:** Install target is existing managed `<root>/PrismLauncher` (matching
+  catalog/bridge expectations). Prism is never bundled/redistributed; only official GitHub release
+  asset URLs selected by the strict parser are accepted. Verification uses advertised asset size and
+  optional upstream `sha256:` metadata while streaming progress. Existing target without executable
+  is merged skip-existing to preserve user files; existing valid executable is never overwritten
+  (`AlreadyInstalled`). Auto-install attempts once per app session, leaving failures retryable rather
+  than looping; `--no-prism-install`/`DECKSPLIT_NO_PRISM_INSTALL` disables both auto and manual
+  actions. Added `ureq`/rustls/flate2/tar deps rather than shelling out to curl/tar, keeping safe
+  path/symlink validation in Rust; no framework switch. Headless live cases explicitly disable
+  installer to avoid network/missing-root side effects.
+- **Known flaws / limitations:** Prism first-run/account/Minecraft launch after install remains
+  unverified on hardware; offline/upstream GitHub API or asset-layout changes produce a retryable
+  install failure; SHA-256 verification is best-effort when upstream release metadata omits a digest
+  (size is always checked); no user-facing cancel of an in-flight background install (progress and
+  retry failure are shown); headless synthetic retry does not exercise the live worker; real Steam
+  Deck/Prism/Gamescope/Minecraft validation from M5 remains pending.
+- **Confirmation:** No Prism binary bundled/redistributed; no real Minecraft/Java launch, no physical
+  device grabs, no permission/system/global config changes, no global key injection, no `ref/`
+  changes and no fixture mutations. Untracked local `prism/` directory is unrelated existing user
+  work and was neither modified nor staged. Network access was limited to official GitHub release
+  lookup/download in the ignored test and temporary-root live smoke; all deterministic tests disable
+  the installer.
+- **Next smallest task:** review host-verified automatic Prism install; validate first-start
+  download/extraction and real Prism/Minecraft launch on Steam Deck when hardware is available, then
+  proceed to M6 persistence/advanced pack management.
