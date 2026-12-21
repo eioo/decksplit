@@ -141,14 +141,19 @@ through app-level Rune focus/semantic actions; it does not inject OS key events 
 
 ## Live catalog, controllers and live Play (M2/M3/M5)
 
-`--root PATH` overrides `DECKSPLIT_ROOT`, which overrides default managed root
-`~/partydeck-minecraft`. Managed paths are `<root>/PrismLauncher` (portable executable
+`--root PATH` overrides `DECKSPLIT_ROOT`, which overrides the default managed root
+`<executable directory>/partydeck-minecraft` (the managed root folder sits next to the running app
+binary; if the executable path is unavailable it falls back to `./partydeck-minecraft`). Existing
+home-directory roots are still usable via `--root ~/partydeck-minecraft` or
+`DECKSPLIT_ROOT=~/partydeck-minecraft`; the legacy v0.4.3 backend run directly keeps its historical
+`~/partydeck-minecraft` default. Managed paths are `<root>/PrismLauncher` (portable executable
 `PrismLauncher`/`prismlauncher`), `<root>/PrismLauncher/instances`, native preferences
 `<root>/decksplit-native.json`, legacy state `<root>/decksplit-v4.json` and session logs
 `<root>/v4-logs/decksplit-session`. Live mode scans the catalog in a background worker with
 generation/root tokens, shows base packs only (excluding generated `decksplit-*` IDs and legacy
-v4 registered player IDs), accepts per-pack layout/server and global last-pack edits, and
-`Open Prism` launches only a detected portable executable.
+v4 registered player IDs), ignores hidden/temp instance folders such as Prism's `.tmp` silently,
+accepts per-pack layout/server and global last-pack edits, and `Open Prism` launches only a
+detected portable executable.
 
 When a live scan finds no usable portable executable, the app automatically starts one background
 Prism install unless `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` (any non-`0` value) is
@@ -517,6 +522,9 @@ pending Steam Deck validation.
   per-player `flock` through Java exit, registers without handler/`.pd2`, emits allowlisted schema-1
   events and strips secrets/raw paths from logs. `decksplit.py` is the documented verbatim >500-line
   parity exception.
+- Confirm root resolution and ignored temp folders: `--root` > `DECKSPLIT_ROOT` >
+  `<executable dir>/partydeck-minecraft`; hidden dot-prefixed instance directories like `.tmp` are
+  skipped without `invalid skipped` count or issue (fixture invalid JSON still reported).
 - Confirm read-only treatment of Prism/legacy during catalog scanning and controller discovery;
   only native `decksplit-native.json` schema 1 is written atomically (mode `0600`) and invalid/
   future files are never overwritten. The enabled live Prism installer may create/populate

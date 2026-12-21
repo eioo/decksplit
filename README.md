@@ -39,10 +39,11 @@ changes or global key injection were added.
   fallback at 60, no reliable identity -> weak model hint never auto-bound), labeled replay fixtures
   and read-only nonblocking evdev decoding. No grabs, permission changes or global key injection.
 - `crates/decksplit-prism` — pure Rust read-only Prism catalog + native preferences + Prism
-  auto-installer: root resolution (`--root` > `DECKSPLIT_ROOT` > `~/partydeck-minecraft`), portable
-  Prism executable detection, `instance.cfg`/`mmc-pack.json` parsing, safe icon checks,
+  auto-installer: root resolution (`--root` > `DECKSPLIT_ROOT` > `<executable dir>/partydeck-minecraft`),
+  portable Prism executable detection, `instance.cfg`/`mmc-pack.json` parsing, safe icon checks,
   generated/legacy clone exclusion, duplicate-name disambiguation, deterministic sorting and
-  locked/fsynced/atomic `decksplit-native.json` schema 1 persistence. M3 remembers players and
+  locked/fsynced/atomic `decksplit-native.json` schema 1 persistence. Hidden/temp folders in
+  `instances/` (for example Prism's `.tmp`) are ignored silently. M3 remembers players and
   opaque controller bindings with friendly disconnected labels; invalid/future/unsupported prefs
   files are reported and never overwritten. Duplicate bindings for different players are kept so
   core surfaces a conflict rather than silently sharing input. The post-M5 installer parses GitHub
@@ -138,6 +139,11 @@ cp -a fixtures/prism-root /tmp/decksplit-m5-root
 DECKSPLIT_ROOT=/tmp/decksplit-m5-root ./target/debug/decksplit-app \
   --controllers-fixture fixtures/controllers/m3-live.json
 ```
+
+By default the native app puts its managed root next to the executable as
+`<executable dir>/partydeck-minecraft`; to reuse an older home-directory root explicitly pass
+`--root ~/partydeck-minecraft` or `DECKSPLIT_ROOT=~/partydeck-minecraft`. The legacy v0.4.3
+backend remains independently runnable with its historical `~/partydeck-minecraft` default.
 
 On a fresh root without `PrismLauncher/PrismLauncher` (for example `--root /tmp/new-root`), live mode
 automatically downloads/extracts the latest stable Prism Launcher portable release into

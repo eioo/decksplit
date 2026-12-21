@@ -866,3 +866,51 @@ Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
 - **Next smallest task:** review host-verified automatic Prism install; validate first-start
   download/extraction and real Prism/Minecraft launch on Steam Deck when hardware is available, then
   proceed to M6 persistence/advanced pack management.
+
+## Post-M5 follow-up — 2026-12-21 / portable default root and ignore Prism temp dirs
+
+- **Status:** complete for host-verifiable behavior; hardware validation from post-M5/M5 remains
+  pending. Native app default managed root moved next to the application executable
+  (`<executable dir>/partydeck-minecraft`); hidden/temp instance folders such as Prism's `.tmp`
+  are ignored silently instead of producing `invalid skipped`/catalog warnings.
+- **Implemented:**
+  - `decksplit-prism::resolve_root` / `root_from_env` now resolve default root from
+    `std::env::current_exe()` parent directory, still overridden by `DECKSPLIT_ROOT`/`--root`; bare
+    or unavailable executable paths fall back to `./partydeck-minecraft`. App source label is
+    `default next to executable`; existing home roots remain usable via explicit override. Legacy
+    v0.4.3 backend direct default remains `~/partydeck-minecraft` for compatibility.
+  - Catalog scanner skips dot-prefixed instance directory entries (`.tmp`, other Prism internal
+    hidden temp folders) before validation/reporting, so they are not counted as invalid skipped
+    or listed as issues; malformed real instances like `invalid-json` still report as before.
+  - Updated root/catalog tests, synthetic preview root paths/labels and headless scene checks;
+    updated README, BUILD, product/root docs, implementation plan and progress docs.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo test --workspace --locked` → **113 passed, 1 ignored** (23 suites), including updated
+    root resolution tests (executable-adjacent default, explicit override precedence, fallbacks)
+    and catalog test proving `.tmp`/`.hidden-temp` are ignored without issues while invalid
+    instances still report.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean.
+  - `python3 scripts/headless/run.py` → **92/92 scripted headless checks passed**;
+    `python3 scripts/headless/scenes.py` → **141/141 scene artifacts rendered at scale 1** (updated
+    synthetic catalog root paths/labels verified).
+  - Manual copied-binary live headless check (`/tmp/opencode/decksplit-root-check/decksplit-app`
+    with `--no-prism-install`, no `--root`) showed root
+    `/tmp/opencode/decksplit-root-check/partydeck-minecraft` with source
+    `default next to executable`, left no root directory created, and cleaned temp files.
+- **Actual hardware tests (or pending):** unchanged/pending: Steam Deck first-start install,
+  real Prism account/first-run/Minecraft launch and Gamescope/KWin/controller hardware validation.
+- **Decisions/deviations:** Kept folder name `partydeck-minecraft` and placed it as a sibling folder
+  next to the app executable rather than using the executable directory itself, preserving managed
+  data containment and existing layout contract. Did not auto-fallback to the old home root because
+  the requested default behavior is executable-adjacent; users with existing data pass `--root
+  ~/partydeck-minecraft` or `DECKSPLIT_ROOT`. Ignored all dot-prefixed instance directories, not
+  just the literal `.tmp`, matching Prism internal temp/hidden folder behavior.
+- **Known flaws / limitations:** If the executable lives in a read-only location, default installer
+  creation next to it will fail with a retryable error; use `--root`/`DECKSPLIT_ROOT` in that case.
+  No hardware validation yet.
+- **Confirmation:** No real Minecraft/Java launch, no device grabs, no permission/system/global
+  config changes, no `ref/` changes and no repository fixture mutations. Untracked local `prism/`
+  user directory left untouched.
+- **Next smallest task:** review these adjustments; validate on Steam Deck when hardware is
+  available, then proceed to M6.

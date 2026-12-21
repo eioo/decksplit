@@ -116,7 +116,10 @@ disable.
   and optional `sha256:` verification while streaming progress, safe archive path/symlink/special
   file validation, shallowest executable selection, atomic fresh install to `<root>/PrismLauncher`
   or skip-existing merge preserving existing files/`instances/`, rejection of symlinked/malformed
-  roots/targets and stale-attempt/error reporting. Reuse existing `flate2`/`tar`/`ureq` deps plus a
+  roots/targets and stale-attempt/error reporting. Default managed root is
+  `<executable directory>/partydeck-minecraft` (next to the app binary; `--root`/`DECKSPLIT_ROOT`
+  still override, and hidden temp instance folders like `.tmp` are ignored silently). Reuse
+  existing `flate2`/`tar`/`ureq` deps plus a
   path dependency on `decksplit-platform` streaming SHA-256; no framework switch.
 - Integrate background installer worker/state into `decksplit-app` live catalog: auto-start once
   when a live scan lacks `prism_exe`, progress phase/bytes in lobby, pack picker and Settings,

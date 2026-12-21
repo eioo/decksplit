@@ -4,7 +4,7 @@ This document preserves the current DeckSplit behavior. Verify exact code before
 
 ## Prism catalog
 
-Default root: `~/partydeck-minecraft`. Portable Prism directory: `PrismLauncher/`. Real instances are directories under `PrismLauncher/instances/` with `instance.cfg`, `mmc-pack.json`, and `minecraft/` (or `.minecraft/` if applicable). Read names from config, Minecraft/loader components from JSON, icon where available. Do not assume folder name equals display name. Resolve root safely, reject unsupported path/symlink cases with actionable message; use existing backend's actual canonical rules during migration.
+Default root: `<executable directory>/partydeck-minecraft` for the native app (`--root`/`DECKSPLIT_ROOT` override; the legacy v0.4.3 backend run directly still defaults to `~/partydeck-minecraft`). Portable Prism directory: `PrismLauncher/`. Real instances are directories under `PrismLauncher/instances/` with `instance.cfg`, `mmc-pack.json`, and `minecraft/` (or `.minecraft/` if applicable). Hidden/temp instance folders such as `.tmp` are ignored without warnings. Read names from config, Minecraft/loader components from JSON, icon where available. Do not assume folder name equals display name. Resolve root safely, reject unsupported path/symlink cases with actionable message; use existing backend's actual canonical rules during migration.
 
 Support arbitrary base modpacks, no special P1 assumption. Exclude tracked generated IDs and known generated prefix where appropriate; do not exclude an arbitrary user pack simply because its display name contains a hyphen. Duplicate display names must be disambiguated by canonical ID. Refresh catalog after Prism closes; missing components are surfaced, not silently guessed.
 
