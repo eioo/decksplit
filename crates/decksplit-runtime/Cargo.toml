@@ -17,5 +17,9 @@ name = "decksplit-runtime-cli"
 path = "src/bin/decksplit-runtime-cli.rs"
 
 [[bin]]
+name = "decksplit-session-cli"
+path = "src/bin/decksplit-session-cli.rs"
+
+[[bin]]
 name = "decksplit-slot-probe"
 path = "src/bin/decksplit-slot-probe.rs"

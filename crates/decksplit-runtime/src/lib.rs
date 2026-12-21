@@ -12,6 +12,8 @@ pub mod error;
 pub mod kwin;
 pub mod plan;
 pub mod process;
+pub mod session;
+pub mod session_cli;
 pub mod supervisor;
 pub mod validate;
 
@@ -23,5 +25,9 @@ pub use plan::{
     DeviceNode, DisplayBackend, PadFilter, PlannedSlot, RuntimeConfig, RuntimeDevice, RuntimeError,
     RuntimePlan, RuntimeRequest, SlotRequest, build_plan, find_executable, is_executable,
     sanitized_summary, select_bwrap, validate_plan,
+};
+pub use session::{
+    BridgeEvent, SessionPlan, SessionRequest, SessionSlotIdentity, SessionSlotSpec,
+    build_session_plan, parse_bridge_events, read_bridge_events,
 };
 pub use supervisor::{SessionSupervisor, SlotOutcome, StartOptions, StopTimings};

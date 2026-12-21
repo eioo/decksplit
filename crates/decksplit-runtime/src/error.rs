@@ -6,6 +6,7 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuntimeError {
     Geometry(String),
+    InvalidRequest(String),
     MissingDependency {
         name: String,
     },
@@ -40,6 +41,9 @@ impl fmt::Display for RuntimeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             RuntimeError::Geometry(message) => write!(f, "invalid runtime geometry: {message}"),
+            RuntimeError::InvalidRequest(message) => {
+                write!(f, "invalid session request: {message}")
+            }
             RuntimeError::MissingDependency { name } => {
                 write!(f, "missing runtime dependency: {name}")
             }
