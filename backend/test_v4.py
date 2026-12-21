@@ -201,6 +201,40 @@ class TestV4(unittest.TestCase):
             self.assertEqual(v.launch(self.root,"foo",game),0)
             call.assert_called_once()
         self.assertIn("Controlify not detected",(self.root/"v4-logs/warnings.log").read_text())
+    def test_runtime_heals_duplicate_java_directory(self):
+        _,pack,e,p=self.player()
+        canonical=self.prism/"java"
+        runtime=self.root/"v4-runtime"/pack["key"]/e["id"]
+        (canonical/"runtime-25").mkdir(parents=True)
+        (canonical/"runtime-25/java").write_text("shared")
+        (runtime/"java/runtime-25").mkdir(parents=True)
+        (runtime/"java/runtime-25/java").write_text("shared")
+        (runtime/"java/runtime-25/extra").write_text("preserved")
+        r=v.runtime(self.root,pack,e,p)
+        self.assertTrue((r/"java").is_symlink())
+        self.assertEqual((r/"java").resolve(),canonical.resolve())
+        self.assertEqual((canonical/"runtime-25/java").read_text(),"shared")
+        self.assertEqual((canonical/"runtime-25/extra").read_text(),"preserved")
+        self.assertFalse((runtime/"java").is_dir() and not (runtime/"java").is_symlink())
+        self.assertTrue((r/"libraries").is_symlink())
+        self.assertTrue((r/"assets").is_symlink())
+    def test_runtime_creates_missing_shared_source_and_rejects_conflict(self):
+        _,pack,e,p=self.player()
+        runtime=self.root/"v4-runtime"/pack["key"]/e["id"]
+        self.assertFalse((self.prism/"java").exists())
+        r=v.runtime(self.root,pack,e,p)
+        self.assertTrue((r/"java").is_symlink())
+        self.assertTrue((self.prism/"java").is_dir())
+        other=self.player("Alina")[2]
+        (self.prism/"java/runtime-25").mkdir()
+        (self.prism/"java/runtime-25/java").write_text("canonical")
+        other_runtime=self.root/"v4-runtime"/pack["key"]/other["id"]
+        (other_runtime/"java/runtime-25").mkdir(parents=True)
+        (other_runtime/"java/runtime-25/java").write_text("conflicting")
+        with self.assertRaises(RuntimeError):
+            v.runtime(self.root,pack,other,p)
+        self.assertEqual((other_runtime/"java/runtime-25/java").read_text(),"conflicting")
+        self.assertEqual((self.prism/"java/runtime-25/java").read_text(),"canonical")
     def test_settings_sections(self):
         p=self.root/"test.cfg";p.write_text("[General]\nold=x\n[UI]\nfoo=y\n")
         v.settings(p,{"InstanceDir":"/some path"})

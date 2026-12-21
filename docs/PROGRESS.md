@@ -1094,3 +1094,44 @@ Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
   untouched.
 - **Next smallest task:** review the cleaned lobby and watcher behavior, then validate automatic
   rescan plus existing controller/Prism/session flows on the Steam Deck.
+
+## Post-M5 follow-up — 2026-12-21 / self-heal duplicate v4-runtime shared directories
+
+- **Status:** complete for host-verified backend behavior and deployed to the Steam Deck; physical
+  gameplay confirmation remains pending.
+- **Bug / root cause:** on the Steam Deck, Kalle's `v4-runtime/.../decksplit-.../java` became a real
+  directory containing the downloaded `java-runtime-epsilon` tree while canonical
+  `PrismLauncher/java` also held the same tree. On the next launch, `decksplit4.runtime()` treated
+  any existing non-symlink target as fatal (`Unexpected runtime directory .../java`). This can
+  happen when Prism downloads/runs Java on first launch before the shared source exists or after a
+  player runtime has already materialized its own copy.
+- **Implemented:**
+  - `backend/decksplit4.py` `runtime()` now self-heals existing real `libraries`, `assets` and
+    `java` directories: if canonical source is absent it renames the runtime directory into
+    canonical Prism; if canonical source exists it compares the trees first, fails without
+    modifying anything on conflicting files/symlinks, then merges missing entries, removes only
+    verified identical duplicates, and creates the shared symlink. Missing canonical shared
+    directories are created so subsequent launches always link through canonical rather than
+    materializing another private copy. Symlinked sources/targets are checked for unexpected
+    links.
+  - Added backend regression tests for duplicate Java directory healing/preservation, missing
+    canonical shared directory creation and conflict rejection with no overwrite.
+  - Deployed updated backend/app to the Deck via the local ignored deploy helper (existing
+    `data/` untouched by the sync).
+- **Tests executed (exact commands + results):**
+  - `cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack` → **38 tests OK**
+    (including 2 new runtime self-heal/conflict tests; existing legacy launch/runtime tests pass).
+  - `python3 -m py_compile backend/decksplit4.py backend/bridge.py` → clean.
+- **Actual hardware tests (or pending):** launch retried on Deck after deploy; full Minecraft
+  startup/split-screen play still needs user confirmation.
+- **Decisions/deviations:** preserved canonical copy on conflict instead of overwriting or deleting
+  unknown files; only byte-identical duplicates are removed; runtime shared directories are
+  Prism-managed caches (no user saves/configs touched).
+- **Known flaws / limitations:** comparing large duplicate trees happens once on self-heal and can
+  take a moment; genuinely conflicting duplicate trees still fail with an actionable error naming
+  the conflicting path and leave both trees untouched.
+- **Confirmation:** No real Minecraft/Java launch, no device grabs, no permission/system/global
+  config changes, no `ref/` changes and no repository fixture mutations; untracked `prism/` left
+  untouched.
+- **Next smallest task:** retry Play Minecraft on the Deck and confirm automatic runtime healing
+  lets both slots start.

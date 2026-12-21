@@ -39,7 +39,11 @@ and mods, icons, executable and legacy v4 state) and automatically rescans when 
 without needing a separate Refresh button. The lobby catalog status section was removed; catalog
 details remain available in the pack picker, Settings and readiness Details, while Install
 Prism/Retry stays in the pack strip when needed. Controller X remains an optional manual rescan
-shortcut.
+shortcut. The maintained v4 backend also self-heals per-player `v4-runtime` shared-directory
+duplicates (`java`, `libraries`, `assets`) by merging identical contents into the canonical
+`PrismLauncher/` directory and replacing the duplicate with a symlink, avoiding the
+`Unexpected runtime directory` failure after Prism downloads Java on first launch; conflicting
+files are reported without being overwritten.
 
 Host verification uses temporary fixture roots, a fake Prism executable, a fake `java` process and
 explicit direct-bwrap slots; no real Minecraft/Java session was launched on this host. Real
@@ -150,7 +154,7 @@ cp -a fixtures/prism-root /tmp/decksplit-m5-root
   --runtime-display direct                    # live catalog/controllers + host bridge preview
 cargo test --workspace --locked               # 121 passed, 1 ignored real-GitHub install test
 cargo test -p decksplit-prism --test install installs_latest_prism_from_github -- --ignored --exact
-(cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack)  # 36 tests
+(cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack)  # 38 tests
 python3 scripts/headless/run.py               # 92 scripted headless checks
 python3 scripts/headless/scenes.py            # 141 scene PNG/tree artifacts (46 scenes)
 python3 scripts/runtime_smoke.py              # M4 direct-bwrap isolation/cancellation/forced cleanup

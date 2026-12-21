@@ -133,8 +133,8 @@ disable.
   progress/digest/size verification and a real ignored GitHub download/extract test.
 
 **Implementation status (2026-12-21):** implemented and host-verified (real temporary-root GitHub
-download/extract with Prism 12.0.0, workspace tests 121 passed + 1 ignored after follow-up fixes,
-headless 92/92, scenes 141/141; see `docs/PROGRESS.md`). Exit gate remains partial until a real
+download/extract with Prism 12.0.0, workspace tests 122 passed + 1 ignored after follow-up fixes,
+backend 38 tests OK, headless 92/92, scenes 141/141; see `docs/PROGRESS.md`). Exit gate remains partial until a real
 Steam Deck run verifies first-start install/extraction and Prism's own
 first-run/account/Minecraft launch with the managed root; offline/future GitHub API changes
 surface as retryable install failures.

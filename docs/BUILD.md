@@ -132,8 +132,8 @@ Expected/verified M5 + post-M5 results:
 - `cargo build --workspace --release --locked`: verified release build. Rune's headless CLI flags
   (`--snap`, `--tree`, `--script`, `--list-scenes`) are present in debug builds; release builds
   require Rune's `tooling` feature. Use the debug binary for headless checks/artifacts.
-- `cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack`: **36 tests OK**
-  (9 new explicit-player bridge tests + 27 preserved legacy launch/server-pack tests).
+- `cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack`: **38 tests OK**
+  (9 explicit-player bridge tests + 29 maintained legacy launch/runtime/server-pack tests).
 
 To run the app interactively on a desktop session:
 
@@ -301,7 +301,7 @@ Backend tests:
 cd backend
 python3 -m unittest -v test_bridge               # 9 explicit-player bridge tests
 python3 -m unittest -v test_v4 test_serverpack   # 27 legacy tests preserved
-# combined: 36 tests OK
+# combined: 38 tests OK
 ```
 
 ## Runtime extraction and harmless isolation (M4)

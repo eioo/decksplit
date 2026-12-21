@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Persistent per-modpack/per-player instances; PartyDeck only isolates input/display."""
-import argparse, contextlib, fcntl, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time, zipfile, zlib
+import argparse, contextlib, fcntl, filecmp, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time, zipfile, zlib
 from pathlib import Path
 from types import SimpleNamespace
 import decksplit as d
@@ -286,6 +286,28 @@ def synchronize(root, pack, entry, dest):
                 if old.exists(): old.rename(target)
                 raise
     entry["last"]=desired; entry["overrides"]=overrides
+def runtime_conflict(source,target):
+    for item in sorted(target.iterdir()):
+        dest=source/item.name
+        if not dest.exists() and not dest.is_symlink(): continue
+        if item.is_symlink() and dest.is_symlink():
+            if os.readlink(item)!=os.readlink(dest): return item
+            continue
+        if item.is_dir() and dest.is_dir() and not item.is_symlink() and not dest.is_symlink():
+            conflict=runtime_conflict(dest,item)
+            if conflict is not None: return conflict
+            continue
+        if item.is_file() and dest.is_file() and not item.is_symlink() and not dest.is_symlink() and filecmp.cmp(item,dest,shallow=False):
+            continue
+        return item
+    return None
+def merge_runtime_directory(source,target):
+    for item in sorted(target.iterdir()):
+        dest=source/item.name
+        if not dest.exists() and not dest.is_symlink(): item.rename(dest); continue
+        if item.is_dir() and not item.is_symlink(): merge_runtime_directory(dest,item)
+        else: item.unlink()
+    target.rmdir()
 def runtime(root,pack,entry,dest):
     canonical=prism(root)
     r=root/"v4-runtime"/pack["key"]/entry["id"]
@@ -293,12 +315,20 @@ def runtime(root,pack,entry,dest):
     # Large already-downloaded assets and runtimes stay shared; metadata/config/accounts are private.
     for name in ("libraries","assets","java"):
         source=canonical/name
-        if not source.exists(): continue
         target=r/name
+        if source.is_symlink(): d.fail(f"Unexpected runtime source {source}")
         if target.is_symlink():
             if target.resolve()!=source.resolve(): d.fail(f"Unexpected runtime link {target}")
-        elif target.exists(): d.fail(f"Unexpected runtime directory {target}")
-        else: target.symlink_to(source,target_is_directory=True)
+            continue
+        if target.exists():
+            if not target.is_dir(): d.fail(f"Unexpected runtime directory {target}")
+            if not source.exists(): target.rename(source)
+            else:
+                conflict=runtime_conflict(source,target)
+                if conflict is not None: d.fail(f"Unexpected runtime directory {target} conflicts at {conflict.relative_to(target)}; no files replaced.")
+                merge_runtime_directory(source,target)
+        if not source.exists(): source.mkdir(parents=True)
+        target.symlink_to(source,target_is_directory=True)
     for name in ("meta","icons"):
         source=canonical/name
         if source.is_dir(): shutil.copytree(source,r/name,dirs_exist_ok=True)
