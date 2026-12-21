@@ -2,7 +2,6 @@
 
 use crate::model::{
     ControllerInterface, ControllerSnapshot, DeviceClass, IdentityEvidence, PlatformController,
-    PlatformIssue,
 };
 use crate::sha256::{HASH_DOMAIN, sha256_hex};
 
@@ -117,8 +116,7 @@ pub fn group_devices(raw: &[RawDevice]) -> ControllerSnapshot {
     }
 
     let mut controllers = Vec::new();
-    let mut issues = Vec::new();
-    for (parent, mut interfaces) in groups {
+    for (_, mut interfaces) in groups {
         // Prefer a gamepad interface (evdev BTN_SOUTH), then keyboard/mouse, deterministic node.
         let class_rank = |class: DeviceClass| match class {
             DeviceClass::Gamepad => 0,
@@ -136,10 +134,8 @@ pub fn group_devices(raw: &[RawDevice]) -> ControllerSnapshot {
             .find(|i| i.class == DeviceClass::Gamepad)
             .or_else(|| interfaces.iter().find(|i| i.class != DeviceClass::Other));
         let Some(primary) = primary else {
-            issues.push(PlatformIssue::new(
-                "ignored-interface",
-                format!("Ignored non-gamepad input group at {parent}"),
-            ));
+            // Ordinary non-input/non-gamepad groups (audio jacks, power buttons, etc.) are not
+            // controller discovery problems; skip them silently.
             continue;
         };
         if primary.class != DeviceClass::Gamepad {
@@ -206,7 +202,7 @@ pub fn group_devices(raw: &[RawDevice]) -> ControllerSnapshot {
     });
     ControllerSnapshot {
         controllers,
-        issues,
+        issues: Vec::new(),
     }
 }
 

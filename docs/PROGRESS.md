@@ -914,3 +914,48 @@ Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
   user directory left untouched.
 - **Next smallest task:** review these adjustments; validate on Steam Deck when hardware is
   available, then proceed to M6.
+
+## Post-M5 follow-up — 2026-12-21 / fix Linux sysfs controller bitmap parsing
+
+- **Status:** complete for the host-verified bug fix; physical capture/navigation still needs a
+  button press on real hardware for final confirmation.
+- **Bug / root cause:** Linux sysfs `capabilities/key` prints bitmap words highest-word first
+  (for example an Xbox Wireless Controller shows `7cdb000000000000 0 0 0 0`, where `BTN_SOUTH`
+  lives in the first printed word). `decksplit-platform::bitmap_contains` indexed words from the
+  start as if least-significant-word-first, so real host controllers failed gamepad
+  classification (`BTN_SOUTH` lookup read word 4 = 0) and were silently skipped as non-gamepad
+  groups. Replay fixtures had encoded the same reversed assumption, hiding the bug in tests. The
+  host Settings card currently showed `0 connected ... 12 issue(s)` with no Xbox controller.
+- **Implemented:**
+  - `crates/decksplit-platform/src/sysfs.rs`: `bitmap_contains` now iterates words in reverse
+    (`split_whitespace().rev().nth(word_index)`), matching real Linux sysfs output; tests now use
+    real Xbox/keyboard bitmap lines (`BTN_SOUTH/BTN_EAST/BTN_START/BTN_MODE`, `KEY_SPACE/KEY_A/
+    KEY_ESC`, `KEY_POWER/KEY_WAKEUP`) and assert the fixture gamepad bitmap in real word order.
+  - `crates/decksplit-platform/src/fingerprint.rs`: ordinary non-gamepad input groups (audio
+    jacks, power buttons, etc.) are skipped silently instead of emitting noisy
+    `Ignored non-gamepad input group at ...` discovery issues; regression test includes an
+    audio-jack group and asserts no issues.
+- **Tests executed (exact commands + results):**
+  - Before fix: host live headless Settings check with temp root and no controller fixture showed
+    `0 connected · 0 remembered · 0 ignored virtual · 12 issue(s)` and no controller item.
+  - `cargo fmt --all -- --check` → clean; `cargo clippy --workspace --all-targets --locked -- -D
+    warnings` → clean; `cargo test --workspace --locked` → **113 passed, 1 ignored**.
+  - After fix: same host live headless Settings check showed
+    `1 connected · 0 remembered · 0 ignored virtual · 0 issue(s)` and controller item
+    `event24 | Xbox Wireless Controller — Bluetooth identity` from real `/sys` discovery; no
+    read-only input-open note/issues (event24 readable with udev ACL).
+- **Actual hardware tests (or pending):** host Xbox controller discovery verified; actual button
+  capture/app navigation and Steam Deck/gameplay controller isolation remain pending user/hardware
+  validation.
+- **Decisions/deviations:** Fixed the parser to match kernel bitmap output and updated the test
+  fixture instead of special-casing Xbox; removed meaningless ignored-interface warnings for
+  ordinary non-gamepad input groups. No controller grabs or global input changes.
+- **Known flaws / limitations:** Controller event read still needs `/dev/input/event*` permission
+  (udev ACL/input group); without it discovery still lists the controller but logs input
+  monitoring unavailable and capture/navigation cannot work. Real hardware validation remains
+  pending.
+- **Confirmation:** No real Minecraft/Java launch, no device grabs, no permission/system/global
+  config changes, no `ref/` changes, no fixture mutations; temp roots removed. Untracked `prism/`
+  left untouched.
+- **Next smallest task:** user retest controller capture/navigation with the connected Xbox pad;
+  then validate remaining Steam Deck/Gamescope/Prism hardware gaps.

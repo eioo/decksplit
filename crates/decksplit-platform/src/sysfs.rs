@@ -54,14 +54,16 @@ fn read_u16(root: &Path, path: &Path) -> u16 {
         .unwrap_or(0)
 }
 
-/// Whether a Linux sysfs capability bitmap contains `code`. Words are emitted least-significant
-/// first by the kernel.
+/// Whether a Linux sysfs capability bitmap contains `code`. The kernel prints bitmap words in
+/// reverse order: highest word first, with bits least-significant first inside each word (for
+/// example an Xbox controller's gamepad buttons live in the first printed word).
 pub fn bitmap_contains(bitmap: &str, code: u64) -> bool {
     let word_bits = 64u64;
     let word_index = (code / word_bits) as usize;
     let bit = code % word_bits;
     bitmap
         .split_whitespace()
+        .rev()
         .nth(word_index)
         .and_then(|word| u64::from_str_radix(word, 16).ok())
         .is_some_and(|word| (word >> bit) & 1 == 1)
@@ -273,13 +275,30 @@ mod tests {
         symlink(&event_dir, root.join("class/input").join(event)).unwrap();
     }
 
-    const GAMEPAD_KEYS: &str = "0 0 0 0 1000000000000";
+    // Linux sysfs prints bitmap words highest-word first. This mirrors a real Xbox Wireless
+    // Controller: BTN_SOUTH..BTN_THUMBR (0x130..0x13e) are in the first printed (word 4) slot.
+    const GAMEPAD_KEYS: &str = "1000000000000 0 0 0 0";
 
     #[test]
     fn parses_capabilities_and_groups_hidraw_js_siblings() {
         assert!(bitmap_contains("8000 10000000000000 0", 116));
         assert!(!bitmap_contains("8000 10000000000000 0", 117));
+        assert!(bitmap_contains("8000 10000000000000 0", 143)); // KEY_WAKEUP in word 2
         assert!(bitmap_contains(GAMEPAD_KEYS, 0x130));
+
+        let xbox = "7cdb000000000000 0 0 0 0";
+        assert!(bitmap_contains(xbox, 0x130)); // BTN_SOUTH
+        assert!(bitmap_contains(xbox, 0x131)); // BTN_EAST
+        assert!(bitmap_contains(xbox, 0x13b)); // BTN_START
+        assert!(bitmap_contains(xbox, 0x13c)); // BTN_MODE
+        assert!(!bitmap_contains(xbox, 0x110)); // BTN_LEFT
+        assert!(!bitmap_contains(xbox, 57)); // KEY_SPACE
+
+        let keyboard = "1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe";
+        assert!(bitmap_contains(keyboard, 57)); // KEY_SPACE in last printed (word 0)
+        assert!(bitmap_contains(keyboard, 30)); // KEY_A
+        assert!(bitmap_contains(keyboard, 1)); // KEY_ESC
+        assert!(!bitmap_contains(keyboard, 0)); // KEY_RESERVED is clear
 
         let temp = std::env::temp_dir().join(format!("decksplit-sysfs-{}", std::process::id()));
         let _ = fs::remove_dir_all(&temp);
@@ -301,11 +320,25 @@ mod tests {
         );
         write(&root.join("devices/usb6/6-1/hidraw/hidraw7"), "");
         write(&root.join("devices/usb6/6-1/input/input1/js0"), "");
+        add_event(
+            &root,
+            "pci/0000:00:1f.3/sound/card1",
+            "event20",
+            &[
+                ("name", "HD-Audio Generic Front Headphone\n"),
+                ("capabilities/key", "0"),
+            ],
+        );
         let snapshot = scan_sysfs(&root);
         assert_eq!(
             snapshot.controllers.len(),
             1,
             "issues: {:?}",
+            snapshot.issues
+        );
+        assert!(
+            snapshot.issues.is_empty(),
+            "ordinary non-gamepad input groups should not produce discovery issues: {:?}",
             snapshot.issues
         );
         let controller = &snapshot.controllers[0];
