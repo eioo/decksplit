@@ -61,6 +61,9 @@ SCENES = [
     "controller-conflict",
     "controller-port",
     "controllers-virtual",
+    "live-preparing",
+    "live-running",
+    "live-failed",
 ]
 SIZES = ["1280x800", "1280x720", "800x600"]
 EXTRA_SIZES = [

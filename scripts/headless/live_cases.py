@@ -54,8 +54,10 @@ def verify_live(
         check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "first sorted base pack should be selected")
         check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.1 · Fabric 0.17.3", "live metadata should come from mmc-pack.json")
         check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should show")
-        check("fixture simulation only" in element(tree, "play").get("label", ""), "Play must stay fixture-only in M3")
-        check(not tree.has_key("session-running"), "M3 must not start a game")
+        play_label = element(tree, "play").get("label", "")
+        check("Play Minecraft" in play_label and "isolated split-screen slots" in play_label, "live Play should describe isolated Minecraft launch")
+        check(tree.has_text("Ready to play"), "live footer should be ready to play")
+        check(not tree.has_key("session-running"), "idle live lobby must not show a session")
         check(prefs_path.exists(), "native preferences should be created in the managed root")
         check((prefs_path.stat().st_mode & 0o777) == 0o600, "native preferences file should be mode 0600")
         prefs = json.loads(prefs_path.read_text())
@@ -224,6 +226,22 @@ def verify_live(
         check(tree.label_contains("player.card:player-alina", "Xbox Wireless Controller"), "Alina card should remain on physical controller")
         check(tree.label_contains("player.card:player-kalle", "Disconnected"), "Kalle card should remain disconnected")
         check(not tree.has_text_containing("xbox-a1-serial"), "raw controller serials must not be logged")
+    elif case == "live_play_failure":
+        check(tree.has_key("session-live-failed"), "live preparation/validation failure screen missing")
+        check(tree.has_text("Session failed to start"), "live failure heading missing")
+        check(tree.has_key("session-live-error"), "live failure error card missing")
+        check(tree.has_text_containing("stale evdev path"), "live session failure should name the stale device path")
+        check(tree.has_key("session-return-lobby"), "failed live session should offer Return to lobby")
+        check(tree.focused_key() == "session-return-lobby", "failed live session should focus Return to lobby")
+        check(not tree.has_key("stop-session"), "failed live session must not offer an active stop action")
+        check(not tree.has_key("session-running"), "failed live session must not show simulated running")
+        check(not tree.has_key("footer"), "session failure screen replaces lobby footer")
+        check(tree.has_text_containing("Play could not start") or tree.has_key("session-live-logs"), "failure screen should show log hint")
+    elif case == "live_play_dismiss":
+        check(tree.has_key("logs-dialog"), "logs dialog should open after returning from failed session")
+        check(tree.has_text_containing("Session failure dismissed — returned to lobby"), "dismiss should log clean return")
+        check(tree.has_text_containing("Play could not start"), "failed live Play should remain logged")
+        check(not tree.has_key("session-live-failed"), "failed session screen should be dismissed")
     elif case == "live_assign_waiting":
         check(tree.dialog_keys() == ["player-details-dialog"], "live assignment waiting dialog should stay open")
         check(tree.has_key("dialog.player_details.capture_waiting"), "live assign should wait for a real button press")
@@ -268,6 +286,8 @@ def run_live_cases(binary: Path, out_dir: Path):
         ("live_virtual_logs", "m3_live_virtual_logs", "1280x800", "copy", "virtual-duplicate.json", "virtual"),
         ("live_ambiguous", "m3_live_ambiguous", "1280x800", "copy", "identical-no-serial.json", "empty"),
         ("live_assign_waiting", "m3_live_assign_waiting", "1280x800", "copy", "m3-live.json", "kalle_only"),
+        ("live_play_failure", "m5_live_play_failure", "1280x800", "copy", "missing-node.json", "remembered"),
+        ("live_play_dismiss", "m5_live_play_dismiss", "1280x800", "copy", "missing-node.json", "remembered"),
     ]
     with tempfile.TemporaryDirectory(prefix="decksplit-m3-live-") as temp:
         base = Path(temp)
@@ -289,7 +309,15 @@ def run_live_cases(binary: Path, out_dir: Path):
             controller_dir = base / f"{stem}-controllers"
             controller_dir.mkdir()
             controller_fixture = controller_dir / fixture_name
-            shutil.copyfile(CONTROLLER_FIXTURES / fixture_name, controller_fixture)
+            if fixture_name == "missing-node.json":
+                fixture = json.loads((CONTROLLER_FIXTURES / "m3-live.json").read_text())
+                fixture["name"] = "Missing device node for deterministic session failure"
+                for device in fixture["devices"]:
+                    if device["node"] == "event10":
+                        device["node"] = "decksplit-missing-event"
+                controller_fixture.write_text(json.dumps(fixture, indent=2) + "\n")
+            else:
+                shutil.copyfile(CONTROLLER_FIXTURES / fixture_name, controller_fixture)
             png = out_dir / f"{stem}.png"
             tree_path = out_dir / f"{stem}.json"
             legacy_before = None
@@ -316,6 +344,8 @@ def run_live_cases(binary: Path, out_dir: Path):
                 str(root),
                 "--controllers-fixture",
                 str(controller_fixture),
+                "--runtime-display",
+                "direct",
                 "--size",
                 size,
                 "--scale",

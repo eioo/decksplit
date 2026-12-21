@@ -1,0 +1,33 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "play",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "session-return-lobby",
+      "hold": 0.05,
+      "t": 0.7
+    },
+    {
+      "type": "tap",
+      "key": "settings",
+      "hold": 0.05,
+      "t": 1.0
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings_menu.logs",
+      "hold": 0.05,
+      "t": 1.25
+    },
+    {
+      "t": 1.8,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

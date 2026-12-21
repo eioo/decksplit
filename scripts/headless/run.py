@@ -99,6 +99,9 @@ CASES = [
     ("controller_conflict", "controller-conflict", "800x600", "m3_scene_end"),
     ("controller_port", "controller-port", "1280x800", "m3_scene_end"),
     ("controllers_virtual", "controllers-virtual", "1280x800", "m3_scene_end"),
+    ("live_preparing", "live-preparing", "800x600", "m3_scene_end"),
+    ("live_running", "live-running", "1280x800", "m3_scene_end"),
+    ("live_failed", "live-failed", "1280x800", "m3_scene_end"),
 ]
 
 

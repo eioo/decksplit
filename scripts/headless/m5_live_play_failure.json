@@ -1,0 +1,15 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "play",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "t": 1.0,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}
