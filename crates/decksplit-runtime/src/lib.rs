@@ -9,6 +9,7 @@
 
 pub mod kwin;
 pub mod plan;
+pub mod supervisor;
 
 pub use kwin::{
     CommandSpec, KwinScriptKind, find_kwin_dbus_tool, gaming_mode_plan, kwin_kind_for_layout,
@@ -19,3 +20,4 @@ pub use plan::{
     RuntimePlan, RuntimeRequest, SlotRequest, build_plan, find_executable, is_executable,
     sanitized_summary, select_bwrap, validate_plan,
 };
+pub use supervisor::{SessionSupervisor, SlotOutcome, StartOptions, StopTimings};
