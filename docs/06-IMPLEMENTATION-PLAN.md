@@ -117,10 +117,12 @@ disable.
   file validation, shallowest executable selection, atomic fresh install to `<root>/PrismLauncher`
   or skip-existing merge preserving existing files/`instances/`, rejection of symlinked/malformed
   roots/targets and stale-attempt/error reporting. Default managed root is
-  `<executable directory>/partydeck-minecraft` (next to the app binary; `--root`/`DECKSPLIT_ROOT`
-  still override, and hidden temp instance folders like `.tmp` are ignored silently). Reuse
-  existing `flate2`/`tar`/`ureq` deps plus a
-  path dependency on `decksplit-platform` streaming SHA-256; no framework switch.
+  `<executable directory>/data` (next to the app binary; an existing legacy
+  `<executable directory>/partydeck-minecraft` is renamed to `data` when `data` is absent so
+  existing Prism/player/preferences data is preserved, while `--root`/`DECKSPLIT_ROOT` still
+  override without migration and hidden temp instance folders like `.tmp` are ignored silently).
+  Reuse existing `flate2`/`tar`/`ureq` deps plus a path dependency on `decksplit-platform`
+  streaming SHA-256; no framework switch.
 - Integrate background installer worker/state into `decksplit-app` live catalog: auto-start once
   when a live scan lacks `prism_exe`, progress phase/bytes in lobby, pack picker and Settings,
   `Install Prism`/`Retry install` actions, `Installing`/`InstallFailed` catalog states, automatic
@@ -131,10 +133,23 @@ disable.
   progress/digest/size verification and a real ignored GitHub download/extract test.
 
 **Implementation status (2026-12-21):** implemented and host-verified (real temporary-root GitHub
-download/extract with Prism 12.0.0, workspace tests 113 passed + 1 ignored, headless 92/92, scenes
-141/141; see `docs/PROGRESS.md`). Exit gate remains partial until a real Steam Deck run verifies
-first-start install/extraction and Prism's own first-run/account/Minecraft launch with the managed
-root; offline/future GitHub API changes surface as retryable install failures.
+download/extract with Prism 12.0.0, workspace tests 121 passed + 1 ignored after follow-up fixes,
+headless 92/92, scenes 141/141; see `docs/PROGRESS.md`). Exit gate remains partial until a real
+Steam Deck run verifies first-start install/extraction and Prism's own
+first-run/account/Minecraft launch with the managed root; offline/future GitHub API changes
+surface as retryable install failures.
+
+## Post-M5 — controller/display/Controlify/root follow-up (requested 2026-12-21)
+
+- **Deliverable:** Start button quick-connects an unowned controller to the first available player;
+  controller input is ignored while the app window is unfocused; default Play falls back to direct
+  Bubblewrap when Gamescope is absent; Controlify detection reads exact mod metadata instead of
+  filenames; default managed root is `<executable dir>/data` with legacy
+  `partydeck-minecraft` migration preserving files.
+- **Implementation status (2026-12-21):** host-verified via unit/integration tests, real local
+  Controlify 4.1.0 JAR detection in the existing managed root (now `target/debug/data`), workspace
+  121 passed + 1 ignored, backend 36 tests OK, headless 92/92 and scenes 141/141. Physical Steam
+  Deck/Xbox/hardware validation of Play, focus and controller capture remains pending.
 
 ## M6 — persistence and advanced pack management
 

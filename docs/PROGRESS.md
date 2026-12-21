@@ -7,8 +7,10 @@ direct-bwrap test mode; M5 adds the maintained explicit-player bridge, session c
 live Play preparation/launch/cancel/return verified on the host with temporary fixtures, fake
 Prism/Java and direct-bwrap slots. Post-M5 adds automatic latest stable Prism Launcher download and
 safe extraction into `<root>/PrismLauncher` on live start when the portable executable is missing,
-host-verified against live GitHub and a temporary missing-root run. Actual
-Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
+host-verified against live GitHub and a temporary missing-root run. Post-M5 follow-up fixes add
+exact Controlify metadata detection, Start controller quick-connect, unfocused-window input gating,
+automatic Gamescope-to-direct fallback, and the default `data` root with legacy-folder migration.
+Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
 
 ## M0 — 2026-12-20 / initial audit commit
 
@@ -959,3 +961,73 @@ Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
   left untouched.
 - **Next smallest task:** user retest controller capture/navigation with the connected Xbox pad;
   then validate remaining Steam Deck/Gamescope/Prism hardware gaps.
+
+## Post-M5 follow-up — 2026-12-21 / Start quick-connect, focus gating, Gamescope fallback, Controlify metadata, `data` default root
+
+- **Status:** complete for host-verifiable behavior; physical Steam Deck/Xbox/Prism/Minecraft
+  hardware validation remains pending.
+- **Implemented:**
+  - **Controlify detection by mod metadata:** `decksplit-prism` now scans enabled top-level
+    `*.jar` files under `minecraft/mods` and matches exact `controlify` mod IDs in
+    `fabric.mod.json`, `quilt.mod.json`, `META-INF/mods.toml` / `META-INF/neoforge.mods.toml`
+    (`[[mods]]` tables and modern inline `mods = [{...}]` arrays). Filenames are never trusted;
+    disabled JARs/symlinks/add-on IDs are ignored. Readable mods without Controlify reports absent;
+    missing/unreadable mods stays unknown. The maintained legacy Python backend detection also
+    recognizes inline NeoForge `mods = [...]` metadata. Verified `Some(true)` on the local real
+    `controlify-4.1.0-mc26.4-universal.jar` in the existing managed Fabulously Optimized instance.
+  - **Start quick-connect:** pure core `LobbyState::quick_assign_first_available` assigns a
+    connected, currently unowned controller to the first player in player order with
+    Unassigned/Disconnected status, persists remembered bindings, keeps identity-less assignments
+    session-only, and never steals an already assigned controller. The app triggers it only on a
+    new Start press in the idle root lobby (no overlay, session or suppressed capture button),
+    logs/announces the assignment, and leaves assignment-capture modals/modals/sessions in control.
+  - **Window focus gating:** Rune `.on_focus` callback updates state; blur resets nav/repeat and
+    queued input and ignores controller events while snapshots continue to update; focus resumes
+    input. Controller footer hint now includes `Start assign`.
+  - **Gamescope fallback:** default/automatic Play resolves to Gamescope+KWin when `gamescope` is
+    available and otherwise falls back to direct Bubblewrap without KWin with a logged/announced
+    warning. Explicit `--runtime-display gamescope` or env `gamescope` stays strict and preserves
+    the missing-dependency error; `direct` remains explicit direct-bwrap.
+  - **Default root rename/migration:** default managed root is now `<executable dir>/data`
+    (fallback `./data`). On startup without explicit `--root`/`DECKSPLIT_ROOT`, an existing real
+    `<executable dir>/partydeck-minecraft` directory is renamed to `data` when `data` is absent,
+    preserving files byte-for-byte; existing `data` wins, symlinks are never followed, explicit
+    overrides are untouched, and rename failure falls back in place. Synthetic preview paths and
+    headless scene checks use `/home/deck/DeckSplit/data`. Existing `target/debug/partydeck-minecraft`
+    was migrated to `target/debug/data` and its Prism instance, v4 state and Kalle/Alina native
+    preferences remained intact.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo test --workspace --locked` → **121 passed, 1 ignored** (24 suites), including new
+    Controlify metadata tests (Fabric/Quilt/Forge table/NeoForge inline/disabled/add-on/missing
+    mods), core quick-assign/never-steal tests, app Start quick-connect/capture-precedence/focus
+    tests, Gamescope fallback/strict tests, and root migration/no-overwrite/symlink tests.
+  - `cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack` → **36 tests OK**,
+    including inline NeoForge `mods = [...]` positive and dependency-negative cases in `test_v4`.
+  - `python3 scripts/headless/run.py` → **92/92 scripted headless checks passed** (73
+    fixture/synthetic + 19 live `--no-prism-install`) against the rebuilt app.
+  - Temporary integration check called `scan_catalog(target/debug/data)` → Fabulously Optimized
+    `controlify = Some(true)`; temporary test file removed afterward.
+  - `python3 scripts/headless/scenes.py` → **141/141 scene artifacts rendered at scale 1** after
+    the synthetic path updates.
+- **Actual hardware tests (or pending):** not performed (no physical Steam Deck/controller/Minecraft
+  hardware available here). Pending: real controller Start quick-connect, unfocused/focused window
+  input behavior, real Gamescope vs fallback launch on Steam Deck, and real Play Minecraft with the
+  existing Prism root.
+- **Decisions/deviations:** Start assigns connected unowned controllers only to existing players
+  (no new player creation), chooses Unassigned/Disconnected in player order, and treats modal/capture
+  states as higher priority; window focus gating applies to controller input only (keyboard/mouse
+  unchanged); Gamescope fallback is limited to automatic/default display selection; legacy root is
+  only renamed by same-directory `rename` and never copied/overwritten; explicit overrides are never
+  migrated.
+- **Known flaws / limitations:** Root migration requires write permission on the executable's parent
+  directory; if rename fails the app keeps using the legacy folder in place with a warning. Start
+  quick-connect, focus gating and focus callback invocation still need verification with physical
+  controller input on hardware. Controlify detection covers enabled top-level JAR metadata only;
+  nested/unsupported metadata may report absent/unknown.
+- **Confirmation:** No real Minecraft/Java launch, no device grabs, no permission/system/global
+  config changes, no `ref/` changes and no repository fixture mutations; untracked `prism/` left
+  untouched.
+- **Next smallest task:** review and retest on the host: Start quick-assign, unfocused window input,
+  and Play Minecraft with the existing migrated `target/debug/data` root; then hardware validation.

@@ -20,6 +20,20 @@ existing installation. `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` di
 manual installer actions for deterministic offline/headless runs. No Prism Launcher binary is
 bundled or redistributed.
 
+**Follow-up fixes (post-M5):** the native app now reads exact Controlify mod IDs from enabled
+top-level Fabric/Quilt JSON and Forge/NeoForge TOML metadata (including modern inline
+`mods = [...]`), so the local real `controlify-4.1.0-mc26.4-universal.jar` is detected instead of
+triggering a false missing-Controlify warning; a readable mods directory with no matching JAR
+reports absent, while a missing/unreadable mods directory stays unknown. Controller **Start**
+quick-connects the pressed connected unowned controller to the first player without a connected
+controller (Unassigned/Disconnected, in player order), persists remembered bindings, never hijacks
+an assigned controller, capture modal or active session, and controller input/navigation is paused
+while the app window is unfocused. Default Play uses Gamescope+KWin when available and otherwise
+falls back automatically to direct Bubblewrap windows without KWin (with a logged warning);
+explicit `--runtime-display gamescope` stays strict. The default managed root is now
+`<executable dir>/data`, and an existing `<executable dir>/partydeck-minecraft` root is renamed to
+`data` on startup when `data` does not exist, preserving all Prism/player/preference files.
+
 Host verification uses temporary fixture roots, a fake Prism executable, a fake `java` process and
 explicit direct-bwrap slots; no real Minecraft/Java session was launched on this host. Real
 PrismLauncher accounts/fullscreen, physical Steam Deck/controllers, Gamescope/KWin, per-player Java
@@ -39,11 +53,14 @@ changes or global key injection were added.
   fallback at 60, no reliable identity -> weak model hint never auto-bound), labeled replay fixtures
   and read-only nonblocking evdev decoding. No grabs, permission changes or global key injection.
 - `crates/decksplit-prism` — pure Rust read-only Prism catalog + native preferences + Prism
-  auto-installer: root resolution (`--root` > `DECKSPLIT_ROOT` > `<executable dir>/partydeck-minecraft`),
+  auto-installer: root resolution (`--root` > `DECKSPLIT_ROOT` > `<executable dir>/data`) with
+  non-destructive migration from legacy `<executable dir>/partydeck-minecraft`,
   portable Prism executable detection, `instance.cfg`/`mmc-pack.json` parsing, safe icon checks,
-  generated/legacy clone exclusion, duplicate-name disambiguation, deterministic sorting and
-  locked/fsynced/atomic `decksplit-native.json` schema 1 persistence. Hidden/temp folders in
-  `instances/` (for example Prism's `.tmp`) are ignored silently. M3 remembers players and
+  exact mod-ID Controlify metadata detection (enabled top-level JARs: Fabric/Quilt JSON,
+  Forge/NeoForge TOML tables and inline `mods` arrays), generated/legacy clone exclusion,
+  duplicate-name disambiguation, deterministic sorting and locked/fsynced/atomic
+  `decksplit-native.json` schema 1 persistence. Hidden/temp folders in `instances/` (for example
+  Prism's `.tmp`) are ignored silently. M3 remembers players and
   opaque controller bindings with friendly disconnected labels; invalid/future/unsupported prefs
   files are reported and never overwritten. Duplicate bindings for different players are kept so
   core surfaces a conflict rather than silently sharing input. The post-M5 installer parses GitHub
@@ -85,7 +102,10 @@ changes or global key injection were added.
   session logs go to `<root>/v4-logs/decksplit-session`; bridge events/logs exclude raw device
   paths/account tokens. `--bridge`/`DECKSPLIT_BRIDGE` selects the bridge script;
   `--runtime-display direct|gamescope` (or `DECKSPLIT_RUNTIME_DISPLAY`) selects direct-bwrap test
-  mode or the production Gamescope+KWin plan. Fixture mode and synthetic scenes remain
+  mode or the production Gamescope+KWin plan; without an explicit flag, missing Gamescope falls
+  back to direct-bwrap with a warning, while explicit `gamescope` stays strict. Start quick-assigns
+  the pressed unowned controller to the first player without a connected controller; controller
+  input is ignored while the window is unfocused. Fixture mode and synthetic scenes remain
   simulation-only with no network or file access; default mode remains the self-contained fixture
   lobby.
 - `fixtures/lobby.json` — synthetic packs/players/controllers (embedded; no runtime `ref/`
@@ -119,7 +139,7 @@ cp -a fixtures/prism-root /tmp/decksplit-m5-root
 ./target/debug/decksplit-app --root /tmp/decksplit-m5-root \
   --controllers-fixture fixtures/controllers/m3-live.json \
   --runtime-display direct                    # live catalog/controllers + host bridge preview
-cargo test --workspace --locked               # 113 passed, 1 ignored real-GitHub install test
+cargo test --workspace --locked               # 121 passed, 1 ignored real-GitHub install test
 cargo test -p decksplit-prism --test install installs_latest_prism_from_github -- --ignored --exact
 (cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack)  # 36 tests
 python3 scripts/headless/run.py               # 92 scripted headless checks
@@ -141,9 +161,13 @@ DECKSPLIT_ROOT=/tmp/decksplit-m5-root ./target/debug/decksplit-app \
 ```
 
 By default the native app puts its managed root next to the executable as
-`<executable dir>/partydeck-minecraft`; to reuse an older home-directory root explicitly pass
-`--root ~/partydeck-minecraft` or `DECKSPLIT_ROOT=~/partydeck-minecraft`. The legacy v0.4.3
-backend remains independently runnable with its historical `~/partydeck-minecraft` default.
+`<executable dir>/data`. If an older default `<executable dir>/partydeck-minecraft` exists and
+`data` does not, startup renames it to `data` in place so existing Prism instances, accounts,
+v4 state and native preferences are preserved; if both exist, `data` is used and the legacy folder
+is left untouched. Explicit `--root`/`DECKSPLIT_ROOT` overrides never migrate and an older
+home-directory root can still be selected with `--root ~/partydeck-minecraft` or
+`DECKSPLIT_ROOT=~/partydeck-minecraft`. The legacy v0.4.3 backend remains independently runnable
+with its historical `~/partydeck-minecraft` default.
 
 On a fresh root without `PrismLauncher/PrismLauncher` (for example `--root /tmp/new-root`), live mode
 automatically downloads/extracts the latest stable Prism Launcher portable release into
@@ -183,9 +207,13 @@ Rune/PartyDeck/v0.4.3 audit and hardware gaps. Generated `artifacts/` and `targe
   closes modals, cancels preparation or requests session stop. Mouse is supported. Visible focus
   rings and compact 800×600 focus auto-scroll are included.
 - Controller (live mode, when connected): D-pad/left stick move focus, A/confirm, B/back,
-  X/refresh in main/picker context. Navigation is dispatched as app-level Rune focus/semantic
-  actions, not OS key injection. Live Assign waits for a deliberate new button press; held/repeat/
-  release and taps on status rows cannot capture or confirm.
+  X/refresh in main/picker context, and Start connects the pressed controller to the first player
+  without a connected controller (Unassigned/Disconnected in player order) when no modal or
+  session is active. Start never steals an assigned controller or interrupts assignment capture;
+  navigation is dispatched as app-level Rune focus/semantic actions, not OS key injection, and
+  controller input/navigation is ignored (with queued input cleared) while the app window is
+  unfocused. Live Assign waits for a deliberate new button press; held/repeat/release and taps on
+  status rows cannot capture or confirm.
 - Prism scanning stays read-only. Automatic Prism install is the only network action and only runs
   in live mode when the portable executable is missing; it downloads only from the official
   `https://github.com/PrismLauncher/PrismLauncher/releases` asset URLs selected by the parser,
@@ -205,8 +233,10 @@ Rune/PartyDeck/v0.4.3 audit and hardware gaps. Generated `artifacts/` and `targe
   absence warns but does not block launch. Fixture/synthetic Play remains simulation-only and is
   labeled as such.
 - Known limitations: no physical Steam Deck/real controller or real Prism/Minecraft account
-  validation yet; real hardware discovery/hotplug/capture/navigation remains pending; Controlify is
-  unknown for real packs (nonblocking warning only); release builds lack Rune headless tooling
+  validation yet; real hardware discovery/hotplug/capture/navigation remains pending; Controlify
+  metadata detection reads enabled top-level JARs only (disabled JARs excluded, nested/unsupported
+  metadata may stay unknown or absent) and host-verified detection used the local real Controlify
+  JAR; release builds lack Rune headless tooling
   flags (use debug for headless evidence); upstream `ref/rune` workspace `hello` smoke remains
   environment-blocked; `gamescope` is absent on the verification host so Desktop/Gaming Mode
   nested-display panels, KWin DBus script loading and focus/return flow are exercised only as

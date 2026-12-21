@@ -9,7 +9,7 @@ Prism Launcher remains the primary interface for installing/modifying modpacks a
 ## Supported scope
 
 - First-class Steam Deck / x86_64 SteamOS, both KDE Desktop Mode and Steam Gaming Mode. Other Linux distributions are best-effort after the Deck is stable.
-- Native portable Prism installation under `<executable directory>/partydeck-minecraft/PrismLauncher` by default (managed root next to the app executable), configurable via `--root`/`DECKSPLIT_ROOT`; reuse existing DeckSplit installations via an explicit root (the legacy v0.4.3 backend keeps `~/partydeck-minecraft` when run directly). Do not require a separate Flatpak, sudo or SteamOS system modifications.
+- Native portable Prism installation under `<executable directory>/data/PrismLauncher` by default (managed root next to the app executable), configurable via `--root`/`DECKSPLIT_ROOT`; an existing legacy `<executable directory>/partydeck-minecraft` root is renamed to `data` on startup when `data` is absent so existing Prism/player/preferences data is preserved, and existing installations remain usable via an explicit root (the legacy v0.4.3 backend keeps `~/partydeck-minecraft` when run directly). Do not require a separate Flatpak, sudo or SteamOS system modifications.
 - 1–4 local players; separate JVMs, isolated game files, input devices and nested display. Use proven PartyDeck-derived runtime; no true single-JVM rendering or Java invasive hooks.
 - Multiple arbitrary base modpacks (no P1), named per-player instances visible/editable in Prism.
 - Gamepad navigation plus mouse/keyboard support; explicit controller assignment and persistent mappings.

@@ -11,6 +11,9 @@ At M0 locate actual source symbols and dependency paths in the **pinned** `ref/p
 - SDL/evdev device discovery as actually used by upstream.
 - Controller-per-instance input masking and the handling of device nodes.
 - Gamescope launch, nested display and slot size selection, SteamOS packaged/patched runtime if necessary.
+- Default/automatic display selection falls back to direct Bubblewrap windows without KWin (with a
+  logged warning) when `gamescope` is not installed, so Play still works on hosts missing it;
+  explicit `--runtime-display gamescope` remains strict and reports the missing dependency.
 - KWin/session layout integration, cleanup, and Gaming Mode entrypoint behavior.
 - Relevant profile isolation mechanisms only where needed for the runtime; preserve separate Prism roots and real game instances.
 
@@ -54,6 +57,14 @@ Monitor add/remove events without filesystem polling per frame. Debounce related
 - Device disconnected: inactive, no JVM; reconnect restores.
 - Virtual gamepad vs physical: no double slot.
 - Invalid duplicate stored binding: surfaced conflict, not shared input.
+
+In the live lobby, pressing **Start** on a connected, currently unowned controller quickly assigns
+it to the first player in player order whose status is Unassigned or Disconnected (replacing that
+player's stale disconnected binding). Remembered bindings persist through the existing opaque
+fingerprint rules; identity-less controllers are assigned for the current session only. Start is a
+no-op for an already-owned controller and never hijacks an open modal, assignment capture flow or
+active session. Controller input and navigation are ignored while the app window is not focused:
+blur resets navigation/repeat state and discards queued input, and focus resumes normal control.
 
 ## Runtime contract
 
