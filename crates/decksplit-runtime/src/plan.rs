@@ -7,24 +7,20 @@
 //! arbitrary shell interpolation are intentionally excluded.
 
 use std::ffi::OsString;
-use std::fmt;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use decksplit_core::geometry::{LayoutChoice, SlotRect, compute_layout};
 use decksplit_platform::DeviceClass;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub use crate::error::RuntimeError;
+pub use crate::validate::{find_executable, is_executable, select_bwrap, validate_plan};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PadFilter {
     All,
+    #[default]
     NoSteamInput,
     OnlySteamInput,
-}
-
-impl Default for PadFilter {
-    fn default() -> Self {
-        PadFilter::NoSteamInput
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,73 +177,6 @@ pub struct RuntimePlan {
     pub slots: Vec<PlannedSlot>,
     pub devices: Vec<RuntimeDevice>,
 }
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RuntimeError {
-    Geometry(String),
-    MissingDependency {
-        name: String,
-    },
-    InvalidExecutable {
-        slot: usize,
-        path: PathBuf,
-    },
-    MissingWorkingDirectory {
-        slot: usize,
-        path: PathBuf,
-    },
-    StaleDevicePath {
-        slot: Option<usize>,
-        role: &'static str,
-        path: PathBuf,
-    },
-    SpawnFailed {
-        slot: usize,
-        message: String,
-    },
-    StopFailed {
-        slot: usize,
-        message: String,
-    },
-    Io {
-        context: String,
-        message: String,
-    },
-}
-
-impl fmt::Display for RuntimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            RuntimeError::Geometry(message) => write!(f, "invalid runtime geometry: {message}"),
-            RuntimeError::MissingDependency { name } => {
-                write!(f, "missing runtime dependency: {name}")
-            }
-            RuntimeError::InvalidExecutable { slot, path } => write!(
-                f,
-                "slot {slot} executable is missing or not executable: {}",
-                path.display()
-            ),
-            RuntimeError::MissingWorkingDirectory { slot, path } => write!(
-                f,
-                "slot {slot} working directory is missing: {}",
-                path.display()
-            ),
-            RuntimeError::StaleDevicePath { slot, role, path } => match slot {
-                Some(slot) => write!(f, "slot {slot} stale {role} path: {}", path.display()),
-                None => write!(f, "stale {role} path: {}", path.display()),
-            },
-            RuntimeError::SpawnFailed { slot, message } => {
-                write!(f, "slot {slot} failed to spawn: {message}")
-            }
-            RuntimeError::StopFailed { slot, message } => {
-                write!(f, "slot {slot} failed to stop: {message}")
-            }
-            RuntimeError::Io { context, message } => write!(f, "{context}: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for RuntimeError {}
 
 fn set_env(env: &mut Vec<(String, String)>, key: &str, value: impl Into<String>) {
     let value = value.into();
@@ -474,124 +403,6 @@ pub fn build_plan(request: &RuntimeRequest) -> Result<RuntimePlan, RuntimeError>
         slots: planned_slots,
         devices: request.devices.clone(),
     })
-}
-
-pub fn is_executable(path: &Path) -> bool {
-    match std::fs::metadata(path) {
-        Ok(meta) if meta.is_file() => meta.permissions().mode() & 0o111 != 0,
-        _ => false,
-    }
-}
-
-/// Resolve a binary path, searching PATH for bare names.
-pub fn find_executable(program: &Path) -> Option<PathBuf> {
-    if program.components().count() > 1 || program.is_absolute() {
-        return is_executable(program).then(|| program.to_path_buf());
-    }
-    let path_var = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path_var) {
-        let candidate = dir.join(program);
-        if is_executable(&candidate) {
-            return Some(candidate);
-        }
-    }
-    None
-}
-
-/// Validate dependencies, executables, working directories and device paths before spawning.
-pub fn validate_plan(plan: &RuntimePlan) -> Result<(), RuntimeError> {
-    if let Some(gamescope) = &plan.gamescope {
-        if find_executable(gamescope).is_none() {
-            return Err(RuntimeError::MissingDependency {
-                name: gamescope.display().to_string(),
-            });
-        }
-    }
-    if find_executable(&plan.bwrap).is_none() {
-        return Err(RuntimeError::MissingDependency {
-            name: plan.bwrap.display().to_string(),
-        });
-    }
-    if !Path::new("/dev/null").exists() {
-        return Err(RuntimeError::StaleDevicePath {
-            slot: None,
-            role: "null device",
-            path: PathBuf::from("/dev/null"),
-        });
-    }
-
-    for slot in &plan.slots {
-        if !slot.cwd.is_dir() {
-            return Err(RuntimeError::MissingWorkingDirectory {
-                slot: slot.index,
-                path: slot.cwd.clone(),
-            });
-        }
-        if find_executable(&slot.slot_program).is_none() {
-            return Err(RuntimeError::InvalidExecutable {
-                slot: slot.index,
-                path: slot.slot_program.clone(),
-            });
-        }
-
-        for (device_index, device) in plan.devices.iter().enumerate() {
-            let mask = !device.enabled
-                || (!slot.assigned_devices.contains(&device_index)
-                    && device.class == DeviceClass::Gamepad);
-            if mask {
-                for hidraw in &device.hidraw_paths {
-                    if !hidraw.host_path.exists() {
-                        return Err(RuntimeError::StaleDevicePath {
-                            slot: Some(slot.index),
-                            role: "hidraw",
-                            path: hidraw.host_path.clone(),
-                        });
-                    }
-                }
-            } else {
-                if !device.event.host_path.exists() {
-                    return Err(RuntimeError::StaleDevicePath {
-                        slot: Some(slot.index),
-                        role: "evdev",
-                        path: device.event.host_path.clone(),
-                    });
-                }
-                for js in &device.js_siblings {
-                    if !js.host_path.exists() {
-                        return Err(RuntimeError::StaleDevicePath {
-                            slot: Some(slot.index),
-                            role: "joystick",
-                            path: js.host_path.clone(),
-                        });
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Resolve the bwrap executable for AppImage-style launches like PartyDeck `host_bwrap`.
-pub fn select_bwrap(
-    is_appimage: bool,
-    appdir: Option<&Path>,
-    path_var: Option<&std::ffi::OsStr>,
-) -> (PathBuf, bool) {
-    if !is_appimage {
-        return (PathBuf::from("bwrap"), false);
-    }
-    if let Some(path_var) = path_var {
-        for dir in std::env::split_paths(path_var) {
-            if appdir.is_some_and(|appdir| dir.starts_with(appdir)) {
-                continue;
-            }
-            let candidate = dir.join("bwrap");
-            if candidate.is_file() {
-                return (candidate, false);
-            }
-        }
-    }
-    (PathBuf::from("bwrap"), true)
 }
 
 /// Sanitized human summary safe for logs: no command paths, device nodes or environment values.

@@ -7,9 +7,13 @@
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod cli;
+pub mod error;
 pub mod kwin;
 pub mod plan;
+pub mod process;
 pub mod supervisor;
+pub mod validate;
 
 pub use kwin::{
     CommandSpec, KwinScriptKind, find_kwin_dbus_tool, gaming_mode_plan, kwin_kind_for_layout,

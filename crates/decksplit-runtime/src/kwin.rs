@@ -84,12 +84,9 @@ impl CommandSpec {
 
 /// Resolve `qdbus6` or `qdbus` without executing anything.
 pub fn find_kwin_dbus_tool() -> Option<&'static str> {
-    for tool in ["qdbus6", "qdbus"] {
-        if find_executable(Path::new(tool)).is_some() {
-            return Some(tool);
-        }
-    }
-    None
+    ["qdbus6", "qdbus"]
+        .into_iter()
+        .find(|tool| find_executable(Path::new(tool)).is_some())
 }
 
 pub fn start_kwin_commands(tool: &str, script_path: &Path) -> Vec<CommandSpec> {

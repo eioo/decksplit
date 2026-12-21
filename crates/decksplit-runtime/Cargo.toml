@@ -11,3 +11,11 @@ libc = "0.2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+
+[[bin]]
+name = "decksplit-runtime-cli"
+path = "src/bin/decksplit-runtime-cli.rs"
+
+[[bin]]
+name = "decksplit-slot-probe"
+path = "src/bin/decksplit-slot-probe.rs"

@@ -128,10 +128,10 @@ fn forced_stop_after_grace_timeout_kills_stubborn_descendants() {
     let mut supervisor = SessionSupervisor::start(plan, &logs, &StartOptions::default()).unwrap();
     let start = Instant::now();
     let child_pid = loop {
-        if let Ok(raw) = fs::read_to_string(&pidfile) {
-            if let Ok(pid) = raw.trim().parse::<i32>() {
-                break pid;
-            }
+        if let Ok(raw) = fs::read_to_string(&pidfile)
+            && let Ok(pid) = raw.trim().parse::<i32>()
+        {
+            break pid;
         }
         assert!(
             start.elapsed() < Duration::from_secs(3),
