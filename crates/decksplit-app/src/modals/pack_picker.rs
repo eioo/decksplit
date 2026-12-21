@@ -3,11 +3,13 @@
 use crate::catalog::CatalogStatus;
 use crate::modals::{dialog_shell, modal_backdrop};
 use crate::model::State;
+use crate::pack_export::{PackExportState, export_source_label};
 use crate::theme::icons;
 use crate::ui::{
-    BODY, BODY_MED, CAPTION, CAPTION_MED, MONO, Ui, focusable, icon, pack_icon, secondary_button,
+    BODY, BODY_MED, BUTTON_SMALL, CAPTION, CAPTION_MED, MONO, Ui, focusable, icon, pack_icon,
+    secondary_button,
 };
-use rune::{El, ScrollSpec, Tx, col, row, text};
+use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
 fn catalog_panel(s: &State, ui: &Ui) -> El {
     let catalog = &s.catalog;
@@ -98,6 +100,115 @@ fn catalog_panel(s: &State, ui: &Ui) -> El {
     panel
 }
 
+fn export_button(s: &State, ui: &Ui) -> El {
+    let selected = s.lobby.selected_pack();
+    let busy = s.pack_export.state.is_exporting();
+    if selected.is_none() || busy {
+        let label = if busy {
+            "Exporting .mrpack…"
+        } else {
+            "Export .mrpack"
+        };
+        let reason = if busy {
+            "export already in progress"
+        } else {
+            "no base instance selected"
+        };
+        return el()
+            .key("dialog.pack_picker.export")
+            .role("button")
+            .label(format!(
+                "Export selected modpack as .mrpack — unavailable: {reason}"
+            ))
+            .disabled(true)
+            .aria_disabled(true)
+            .focusable(false)
+            .h(if ui.comfortable() { 48.0 } else { 44.0 })
+            .px(16.0)
+            .center()
+            .radius(10.0)
+            .fill(ui.p.surface_raised)
+            .border(1.0, ui.p.separator)
+            .child(text(label).font(BUTTON_SMALL).color(ui.p.text_disabled));
+    }
+    let name = selected.map(|pack| pack.name.clone()).unwrap_or_default();
+    secondary_button("dialog.pack_picker.export", "Export .mrpack", ui)
+        .label(format!("Export {name} as .mrpack"))
+        .on_press(|s: &mut State, tx: &mut Tx| s.export_mrpack_selected(tx))
+}
+
+fn export_status(s: &State, ui: &Ui) -> Option<El> {
+    match &s.pack_export.state {
+        PackExportState::Idle => None,
+        PackExportState::Exporting { pack_name, .. } => Some(
+            row()
+                .key("dialog.pack_picker.export_status")
+                .role("status")
+                .w_full()
+                .gap(8.0)
+                .center_y()
+                .child(icon(&icons::INFO, 17.0, ui.p.text_secondary))
+                .child(
+                    text(format!("Exporting {pack_name} to .mrpack…"))
+                        .font(CAPTION)
+                        .color(ui.p.text_secondary)
+                        .grow(1.0)
+                        .shrink()
+                        .wrap(),
+                ),
+        ),
+        PackExportState::Exported {
+            pack_name,
+            path,
+            source,
+            ..
+        } => Some(
+            col()
+                .key("dialog.pack_picker.export_status")
+                .role("status")
+                .w_full()
+                .gap(2.0)
+                .child(
+                    row()
+                        .gap(8.0)
+                        .center_y()
+                        .child(icon(&icons::CHECK, 17.0, ui.p.success))
+                        .child(
+                            text(format!("Exported {pack_name} as .mrpack"))
+                                .font(CAPTION_MED)
+                                .color(ui.p.success),
+                        ),
+                )
+                .child(
+                    text(format!("{path} · {}", export_source_label(source)))
+                        .font(CAPTION)
+                        .color(ui.p.text_secondary)
+                        .w_full()
+                        .wrap(),
+                ),
+        ),
+        PackExportState::Failed {
+            pack_name, message, ..
+        } => Some(
+            row()
+                .key("dialog.pack_picker.export_error")
+                .role("alert")
+                .w_full()
+                .gap(8.0)
+                .items_start()
+                .child(icon(&icons::ERROR, 17.0, ui.p.error))
+                .child(
+                    text(format!("Export failed for {pack_name}: {message}"))
+                        .font(CAPTION)
+                        .color(ui.p.error)
+                        .grow(1.0)
+                        .shrink()
+                        .wrap(),
+                ),
+        ),
+    }
+}
+
 pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
     let mut list = col().key("pack-list").w_full().gap(8.0);
     for pack in &s.lobby.packs {
@@ -105,12 +216,18 @@ pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
         let duplicate = s.lobby.packs.iter().filter(|p| p.name == pack.name).count() > 1;
         let live_ui = s.catalog.live_ui();
         let controlify_unknown = live_ui && pack.controlify.is_none();
+        let not_started = !pack.started;
         let key = format!("dialog.pack_picker.pick:{}", pack.id);
         let pack_id = pack.id.clone();
         let label = if duplicate {
             format!(
                 "Select {}, {}, {} (stable ID {})",
                 pack.name, pack.minecraft, pack.loader, pack.id
+            )
+        } else if not_started {
+            format!(
+                "Select {}, {}, {} (not started yet)",
+                pack.name, pack.minecraft, pack.loader
             )
         } else if controlify_unknown {
             format!(
@@ -122,6 +239,8 @@ pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
         };
         let third_line = if duplicate {
             format!("Stable ID: {}", pack.id)
+        } else if not_started {
+            "Not started — launch once in Prism Launcher".to_string()
         } else {
             "Base instance".to_string()
         };
@@ -273,22 +392,30 @@ pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
     if s.catalog.live_ui() {
         dialog = dialog.child(catalog_panel(s, ui));
     }
-    let dialog = dialog
-        .child(
-            col()
-                .w_full()
-                .max_h(if ui.compact() { 280.0 } else { 380.0 })
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(list),
-        )
-        .child(
-            row().w_full().justify_end().child(
+    let mut dialog = dialog.child(
+        col()
+            .w_full()
+            .max_h(if ui.compact() { 280.0 } else { 380.0 })
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(list),
+    );
+    if let Some(status) = export_status(s, ui) {
+        dialog = dialog.child(status);
+    }
+    let dialog = dialog.child(
+        row()
+            .w_full()
+            .justify_end()
+            .gap(8.0)
+            .center_y()
+            .child(export_button(s, ui))
+            .child(
                 secondary_button("dialog.pack_picker.done", "Done", ui)
                     .on_press(|s: &mut State, tx: &mut Tx| s.close_overlay(tx)),
             ),
-        );
+    );
 
     modal_backdrop("pack-backdrop", ui, dialog)
 }

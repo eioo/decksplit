@@ -43,7 +43,19 @@ shortcut. The maintained v4 backend also self-heals per-player `v4-runtime` shar
 duplicates (`java`, `libraries`, `assets`) by merging identical contents into the canonical
 `PrismLauncher/` directory and replacing the duplicate with a symlink, avoiding the
 `Unexpected runtime directory` failure after Prism downloads Java on first launch; conflicting
-files are reported without being overwritten.
+files are reported without being overwritten. The native catalog now renders real Prism modpack
+icons (PNG, JPEG, SVG and WebP from `PrismLauncher/icons/` via `iconKey`), defaults every safe
+instance to Minecraft fullscreen (`fullscreen:true` plus `exclusiveFullscreen:true` on modern
+Minecraft, applied when instances are enabled/prepared and by a one-time live sync at startup),
+and keeps instances that Prism has never launched visibly read-only setup blockers: Play stays
+disabled and an error appears next to readiness until the instance is launched once in Prism
+Launcher. Started state comes from Prism launch-time markers or game logs; config/options files
+alone do not count. The pack picker now offers `Export .mrpack` beside `Done`, using Prism's
+matching cached original archive when available or rebuilding/generating a safe archive under
+`<root>/exports/` without modifying instance files; fixture/synthetic previews simulate the action
+and log that no file access occurs. The server-address text input uses centered, vertically centered
+text/placeholder styling, and the live-mode header no longer shows a "Live Prism" chip (the fixture
+preview keeps its fixture-mode chip).
 
 Host verification uses temporary fixture roots, a fake Prism executable, a fake `java` process and
 explicit direct-bwrap slots; no real Minecraft/Java session was launched on this host. Real

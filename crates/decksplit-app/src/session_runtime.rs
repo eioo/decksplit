@@ -192,7 +192,7 @@ pub fn setup_session_runtime(state: &mut State, waker: Waker) {
     state.live_session.waker = Some(waker);
 }
 
-fn resolve_bridge_script(configured: Option<&PathBuf>) -> Option<PathBuf> {
+pub(crate) fn resolve_bridge_script(configured: Option<&PathBuf>) -> Option<PathBuf> {
     if let Some(path) = configured {
         return Some(path.clone());
     }

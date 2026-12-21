@@ -216,6 +216,8 @@ def enable(root,base_id,server="",data=None):
     with cfg_lock(root):
         cfg=state(root)
         base=validate_base(root,base_id)
+        configure_fullscreen(base)
+        configure_all_fullscreen(root)
         if not has_controlify(base): warning(root,recommend_controlify(base))
         if base_id not in {i for i,n in bases(root,cfg)}: d.fail("Choose a base modpack, not a generated player instance.")
         name=d.get_name(base) or base_id
@@ -346,6 +348,19 @@ def desktop_prism_closed(root):
             try: args=(p/"cmdline").read_bytes().split(b"\0")
             except OSError: continue
             if not any(a.startswith(r) for a in args): d.fail("Close the desktop Prism Launcher before starting split-screen.")
+def configure_all_fullscreen(root):
+    """Apply the default fullscreen options to every safe instance directory."""
+    instances=prism(root)/"instances"
+    if not instances.is_dir() or instances.is_symlink(): return []
+    updated=[]
+    for instance in sorted(instances.iterdir()):
+        if instance.name.startswith(".") or instance.is_symlink() or not instance.is_dir(): continue
+        if not (instance/"instance.cfg").is_file(): continue
+        try:
+            configure_fullscreen(instance)
+            updated.append(instance.name)
+        except (RuntimeError,OSError,ValueError,KeyError): continue
+    return updated
 def configure_fullscreen(instance):
     """Minecraft 26.1+ separates borderless from exclusive fullscreen."""
     game=d.game_dir(instance)
@@ -405,6 +420,7 @@ def launch(root,base_id,game_root,profile=None,server=None):
             selected,aid=d.choose_launch_account(prism(root),profile or name)
             if profile and selected!=profile: d.fail("Requested Prism account was not found.")
             d.set_instance_account(dest,aid)
+            configure_all_fullscreen(root)
             fullscreen=configure_fullscreen(dest)
             match_slot_size(dest)
             print(f"DeckSplit: {name} startup display options: {fullscreen}",flush=True)

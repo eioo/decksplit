@@ -22,6 +22,7 @@ Included cases:
 - `decksplit-generated-1`: excluded by the generated `decksplit-` prefix.
 - `legacy-player-pack`: excluded because it is registered as a generated player ID in
   `decksplit-v4.json`.
+- `not-started-base`: valid base instance with no Prism launch marker; Play stays blocked until it has been launched once.
 - `invalid-json`: malformed `mmc-pack.json`, reported as a skipped-instance issue.
 - `PrismLauncher/PrismLauncher`: harmless executable stand-in used only to exercise
   portable-executable detection and launch behavior; it starts no game and modifies

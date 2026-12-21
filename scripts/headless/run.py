@@ -86,6 +86,7 @@ CASES = [
     ("catalog_open_prism_preview", "catalog-ready", "1280x800", "catalog_open_prism"),
     ("catalog_picker_status", "catalog-pack-picker", "1280x800", "catalog_snapshot"),
     ("catalog_picker_status", "catalog-pack-picker", "800x600", "catalog_snapshot"),
+    ("catalog_export_preview", "catalog-pack-picker", "1280x800", "catalog_export_preview"),
     ("catalog_missing_root_blocked", "catalog-missing-root", "1280x800", "no_packs_blocked"),
     ("catalog_missing_root_blocked", "catalog-missing-root", "800x600", "no_packs_blocked"),
     ("catalog_invalid_blocked", "catalog-invalid", "1280x800", "no_packs_blocked"),

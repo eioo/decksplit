@@ -5,6 +5,10 @@
 
 use serde::Deserialize;
 
+fn default_started() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct FixturePack {
     pub id: String,
@@ -12,6 +16,8 @@ pub struct FixturePack {
     pub minecraft: String,
     pub loader: String,
     pub controlify: Option<bool>,
+    #[serde(default = "default_started")]
+    pub started: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

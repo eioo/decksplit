@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod actions;
+mod bridge_sync;
 mod catalog;
 mod catalog_actions;
 mod catalog_install;
@@ -13,6 +14,7 @@ mod labels;
 mod lobby_view;
 mod modals;
 mod model;
+mod pack_export;
 mod scenes;
 mod scenes_live;
 mod session_events;
@@ -274,7 +276,8 @@ fn main() {
         setup: Some(|s: &mut State, waker: rune::Waker| {
             catalog::setup_catalog(s, waker.clone());
             controller_runtime::setup_controller_runtime(s, waker.clone());
-            session_runtime::setup_session_runtime(s, waker);
+            session_runtime::setup_session_runtime(s, waker.clone());
+            pack_export::setup_pack_export(s, waker);
         }),
         poll: Some(model::poll),
         ..AppSpec::new(

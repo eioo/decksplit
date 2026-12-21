@@ -424,3 +424,27 @@ fn invalid_configuration_never_starts_session() {
             .is_some_and(|v| !v.is_ready())
     );
 }
+
+#[test]
+fn unstarted_base_instance_blocks_play_until_started_once() {
+    let mut state = base();
+    let pack = state
+        .packs
+        .iter_mut()
+        .find(|pack| pack.id == "fabulously-optimized-main")
+        .unwrap();
+    pack.started = false;
+    let v = state.validate();
+    assert!(!v.is_ready());
+    assert!(
+        v.blockers
+            .iter()
+            .any(|blocker| blocker.contains("has never been started"))
+    );
+    let v = state.play_fixture();
+    assert!(!v.is_ready());
+    assert_eq!(state.session, SessionState::Idle);
+
+    state.packs[0].started = true;
+    assert!(state.validate().is_ready());
+}

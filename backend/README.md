@@ -5,7 +5,9 @@ This directory is a maintained copy of the v0.4.3 legacy backend from `ref/decks
 legacy tests). `ref/` remains untouched and is never a runtime dependency. The copy keeps the old
 legacy `decksplit4.py launch`/manager path and tests working independently as the v4 fallback.
 
-M5 adds `bridge.py`: an explicit-player, non-GUI bridge for the native session coordinator that:
+M5 adds `bridge.py`: an explicit-player, non-GUI bridge for the native session coordinator. It
+also exposes `ensure-fullscreen` for one-time default fullscreen configuration and `export-mrpack`
+(implemented in the separate `mrpack.py` helper) for safe `.mrpack` export:
 
 - accepts a validated offline alias/base ID/server/optional existing Prism account instead of
   inferring a name from a PartyDeck `HOME` profile;
@@ -24,7 +26,7 @@ separate `bridge.py` module. Legacy server-pack generation remains available for
 ```bash
 cd backend
 python3 -m unittest -v test_v4 test_serverpack   # 27 legacy tests, old launch intact
-python3 -m unittest -v test_bridge               # 9 explicit-player bridge tests
+python3 -m unittest -v test_bridge test_mrpack  # bridge and .mrpack/fullscreen tests
 ```
 
 The bridge tests use temporary fixture roots with a fake Prism executable and fake `java` process;

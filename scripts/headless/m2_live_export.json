@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "pack.change",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "dialog.pack_picker.export",
+      "hold": 0.05,
+      "t": 0.45
+    },
+    {
+      "t": 2.2,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

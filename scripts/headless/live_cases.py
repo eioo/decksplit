@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 from support import (
@@ -50,7 +51,7 @@ def verify_live(
         check(not tree.has_key("pack.refresh"), "lobby should not need a Refresh button")
         check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "first sorted base pack should be selected")
         check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.1 · Fabric 0.17.3", "live metadata should come from mmc-pack.json")
-        check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should show")
+        check(not tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live header should not show a status chip")
         play_label = element(tree, "play").get("label", "")
         check("Play Minecraft" in play_label and "isolated split-screen slots" in play_label, "live Play should describe isolated Minecraft launch")
         check(tree.has_text("Ready to play"), "live footer should be ready to play")
@@ -65,7 +66,6 @@ def verify_live(
         check(tree.label_contains("player.card:player-kalle", "Connected"), "Kalle should be connected in live mode")
         check(tree.label_contains("player.card:player-alina", "Xbox Wireless Controller"), "Alina should remember the Xbox controller")
         check(tree.label_contains("player.card:player-alina", "Connected"), "Alina should be connected in live mode")
-        check(tree.label_contains("catalog-indicator", "with live controllers"), "live header should mention controllers")
         hint = element(tree, "footer-controls-hint").get("text", "")
         for control_hint in ("D-pad / left stick move", "A select", "B back", "X refresh"):
             check(control_hint in hint, f"footer should expose controller hint {control_hint!r}")
@@ -90,8 +90,31 @@ def verify_live(
         check(tree.has_text("Stable ID: fabulously-optimized-main"), "live duplicate main stable ID should be visible")
         check(tree.has_text("Stable ID: fabulously-optimized-copy"), "live duplicate copy stable ID should be visible")
         check(tree.has_text("Controlify: unknown"), "live packs should label unknown Controlify status")
+        check(tree.has_key("dialog.pack_picker.pick:not-started-base"), "unstarted base pack should still be listed")
+        check(tree.has_text("Not started — launch once in Prism Launcher"), "unstarted base pack should explain its readiness state")
+        check(tree.has_key("dialog.pack_picker.export"), "pack picker should offer .mrpack export")
         check(str(root) in element(tree, "dialog.pack_picker.catalog_root").get("text", ""), "picker should show live root")
         check(not tree.has_key("dialog.pack_picker.refresh"), "live picker should not need a Refresh button")
+    elif case == "live_unstarted":
+        check(element(tree, "pack-title").get("text") == "Not Started Base", "unstarted pack should be selected")
+        message = "Not Started Base has never been started. Launch it once in Prism Launcher to finish setup, then try again."
+        check(tree.has_text(message), "unstarted base error should appear near readiness status")
+        check(not tree.has_text("Ready to play"), "unstarted base must not report ready to play")
+        check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "unstarted base must disable Play")
+        check(tree.has_key("footer-status"), "footer readiness status should remain visible")
+    elif case == "live_export":
+        check(tree.dialog_keys() == ["pack-dialog"], "export should keep pack picker open with status")
+        check(tree.has_text("Exported Fabulously Optimized as .mrpack"), "export status should report success")
+        check(tree.has_text_containing("rebuilt from Prism instance files"), "export status should name export source")
+        exported = sorted((root / "exports").glob("*.mrpack"))
+        check(len(exported) == 1, "export should create exactly one .mrpack under root/exports")
+        with zipfile.ZipFile(exported[0]) as archive:
+            names = archive.namelist()
+            check("modrinth.index.json" in names, "exported archive should contain modrinth.index.json")
+            check("overrides/config/demo.txt" in names, "exported archive should contain instance overrides")
+            check("overrides/mods/base.jar" not in names, "indexed mod downloads should not be duplicated as overrides")
+            index = json.loads(archive.read("modrinth.index.json"))
+            check(index.get("name") == "Fabulously Optimized", "exported index should preserve pack name")
     elif case == "live_prefs_switch":
         check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "main pack should be selected at end")
         check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.4.1 · Fabric 0.18.0", "main pack metadata should be active")
@@ -110,7 +133,7 @@ def verify_live(
         check(tree.dialog_keys() == ["pack-dialog"], "watcher script should end in the pack picker")
         check(tree.has_key("dialog.pack_picker.pick:new-base-pack"), "filesystem watcher should discover new base pack automatically")
         summary = element(tree, "dialog.pack_picker.catalog_summary").get("text", "")
-        check("5 base packs" in summary, "automatic rescan should report five base packs")
+        check("6 base packs" in summary, "automatic rescan should report six base packs")
     elif case == "live_open_prism":
         check(tree.dialog_keys() == ["logs-dialog"], "Open Prism success should be visible in event log")
         check(tree.has_text_containing("Opened portable Prism Launcher via PrismLauncher"), "Open Prism success should be logged")
@@ -274,6 +297,8 @@ def run_live_cases(binary: Path, out_dir: Path):
         ("live_open_prism", "m2_live_open_prism", "1280x800", "copy", "m3-live.json", "remembered"),
         ("live_open_prism_failure", "m2_live_open_prism_failure", "1280x800", "no_exe", "m3-live.json", "remembered"),
         ("live_invalid_prefs", "m2_live_invalid_prefs", "1280x800", "invalid_prefs", "m3-live.json", None),
+        ("live_unstarted", "m2_live_unstarted", "1280x800", "copy", "m3-live.json", "remembered"),
+        ("live_export", "m2_live_export", "1280x800", "export", "m3-live.json", "remembered"),
         ("live_missing_root", "m2_live_missing_root", "1280x800", "missing_root", "m3-live.json", None),
         ("live_settings_controllers", "m3_live_settings", "1280x800", "copy", "m3-live.json", "remembered"),
         ("live_hotplug_reorder", "m3_live_hotplug", "1280x800", "copy", "m3-live.json", "remembered"),
@@ -325,6 +350,33 @@ def run_live_cases(binary: Path, out_dir: Path):
                 legacy_before = (root / "decksplit-v4.json").read_bytes()
                 if (root / "PrismLauncher/PrismLauncher").exists():
                     exe_before = (root / "PrismLauncher/PrismLauncher").read_bytes()
+            if mode == "export":
+                instance = root / "PrismLauncher/instances/fabulously-optimized-copy"
+                (instance / "minecraft/config").mkdir(parents=True)
+                (instance / "minecraft/config/demo.txt").write_text("exported config\n")
+                (instance / "minecraft/mods").mkdir(parents=True)
+                (instance / "minecraft/mods/base.jar").write_text("indexed jar\n")
+                (instance / "mrpack").mkdir(parents=True)
+                (instance / "mrpack/modrinth.index.json").write_text(
+                    json.dumps(
+                        {
+                            "formatVersion": 1,
+                            "game": "minecraft",
+                            "versionId": "26.1-export",
+                            "name": "Fabulously Optimized",
+                            "files": [
+                                {
+                                    "path": "mods/base.jar",
+                                    "hashes": {"sha512": "00"},
+                                    "env": {"client": True, "server": False},
+                                    "downloads": ["https://example.invalid/base.jar"],
+                                }
+                            ],
+                            "dependencies": {"minecraft": "26.1", "fabric-loader": "0.17.3"},
+                        }
+                    )
+                    + "\n"
+                )
             if mode == "no_exe":
                 (root / "PrismLauncher/PrismLauncher").unlink()
                 exe_before = None

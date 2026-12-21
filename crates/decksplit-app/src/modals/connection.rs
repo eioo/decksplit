@@ -8,7 +8,7 @@ use crate::theme::icons;
 use crate::ui::{
     BODY, BODY_MED, CAPTION, CAPTION_MED, Ui, focusable, icon, primary_button, secondary_button,
 };
-use rune::{Color, El, Tx, col, el, row, text, text_input};
+use rune::{Align, Color, El, Tx, col, el, row, text, text_input};
 
 pub(super) fn connection_modal(s: &State, ui: &Ui) -> El {
     let draft_text = s.server_input.text.trim().to_string();
@@ -100,6 +100,8 @@ pub(super) fn connection_modal(s: &State, ui: &Ui) -> El {
         .w_full()
         .h(if ui.comfortable() { 46.0 } else { 42.0 })
         .px(12.0)
+        .align(Align::Center)
+        .align_y(Align::Center)
         .radius(10.0)
         .fill(ui.p.preview_frame)
         .border(1.0, if is_valid { ui.p.separator } else { ui.p.error })

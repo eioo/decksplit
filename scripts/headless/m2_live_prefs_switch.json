@@ -49,10 +49,13 @@
       "t": 2.65
     },
     {
-      "type": "tap",
-      "key": "dialog.pack_picker.pick:tekkit-main",
-      "hold": 0.05,
-      "t": 2.95
+      "focus_key": "dialog.pack_picker.pick:tekkit-main",
+      "t": 2.8
+    },
+    {
+      "type": "key",
+      "name": "Enter",
+      "t": 3.05
     },
     {
       "type": "tap",

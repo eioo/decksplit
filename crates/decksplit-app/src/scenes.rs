@@ -348,6 +348,7 @@ fn synthetic_packs(include_duplicate: bool) -> Vec<BasePack> {
             minecraft: "Minecraft 26.1".into(),
             loader: "Fabric".into(),
             controlify: None,
+            started: true,
         },
         BasePack {
             id: "tekkit-main".into(),
@@ -355,6 +356,7 @@ fn synthetic_packs(include_duplicate: bool) -> Vec<BasePack> {
             minecraft: "Minecraft 1.21.1".into(),
             loader: "NeoForge".into(),
             controlify: None,
+            started: true,
         },
     ];
     if include_duplicate {
@@ -364,6 +366,7 @@ fn synthetic_packs(include_duplicate: bool) -> Vec<BasePack> {
             minecraft: "Minecraft 26.1".into(),
             loader: "Fabric".into(),
             controlify: None,
+            started: true,
         });
     }
     packs

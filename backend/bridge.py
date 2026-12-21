@@ -18,13 +18,15 @@ import re
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import decksplit as d
 import decksplit4 as v
+import mrpack
 
 SCHEMA_VERSION = 1
-BRIDGE_VERSION = "0.4.3-bridge.1"
+BRIDGE_VERSION = "0.4.3-bridge.2"
 ALIAS_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
 HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 ACCOUNT_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
@@ -142,6 +144,12 @@ def base_catalog(root: Path, cfg: dict) -> list[dict]:
             }
         )
     return result
+
+
+def run_ensure_fullscreen(root: Path) -> int:
+    updated = v.configure_all_fullscreen(root)
+    emit("fullscreen", updated=sorted(updated))
+    return 0
 
 
 def diagnostic(root: Path) -> dict:
@@ -274,6 +282,7 @@ def prepare_player_locked(root: Path, base_id: str, alias: str, server=None, acc
         v.save(root, cfg)
         v.synchronize(root, pack, entry, dest)
         v.save(root, cfg)
+        v.configure_all_fullscreen(root)
         has_controlify = v.has_controlify(dest)
         if has_controlify:
             updated = v.apply_controlify_overrides(root, dest)
@@ -389,6 +398,21 @@ def write_launch_error(root: Path, message: str) -> None:
         pass
 
 
+def run_export(root: Path, base_id: str, output=None) -> int:
+    cfg = read_state(root) or {"schema": 4, "packs": {}}
+    if base_id not in {item_id for item_id, _ in v.bases(root, cfg)}:
+        raise BridgeError(
+            "invalid-base",
+            "Choose a base modpack instance, not a generated or unmanaged player instance.",
+        )
+    try:
+        path, source = mrpack.export_mrpack(root, base_id, output)
+    except (RuntimeError, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+        raise BridgeError("export-failed", str(error)) from error
+    emit("exported", base_id=base_id, path=str(path), source=source)
+    return 0
+
+
 def run_list(root: Path, as_json: bool) -> int:
     cfg = read_state(root) or {"schema": 4, "packs": {}}
     packs = base_catalog(root, cfg)
@@ -430,8 +454,14 @@ def main(argv=None) -> int:
     p.add_argument("--account")
     p = sub.add_parser("diagnose")
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("export-mrpack")
+    p.add_argument("--base-id", required=True)
+    p.add_argument("--output", type=Path)
+    sub.add_parser("ensure-fullscreen")
     args = parser.parse_args(argv)
-    structured = args.cmd in ("prepare", "launch-player") or getattr(args, "json", False)
+    structured = args.cmd in ("prepare", "launch-player", "export-mrpack", "ensure-fullscreen") or getattr(
+        args, "json", False
+    )
     root = None
     try:
         root = resolve_root(args.root)
@@ -439,6 +469,10 @@ def main(argv=None) -> int:
             return run_list(root, args.json)
         if args.cmd == "diagnose":
             return run_diagnose(root, args.json)
+        if args.cmd == "export-mrpack":
+            return run_export(root, args.base_id, args.output)
+        if args.cmd == "ensure-fullscreen":
+            return run_ensure_fullscreen(root)
         if args.cmd == "prepare":
             return prepare_command(root, args.base_id, args.player_alias, args.server, args.account)
         if args.cmd == "launch-player":

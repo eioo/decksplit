@@ -105,6 +105,7 @@ dependencies = [
  "decksplit-prism",
  "decksplit-runtime",
  "rune",
+ "serde_json",
 ]
 
 [[package]]

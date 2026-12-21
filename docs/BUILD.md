@@ -258,6 +258,31 @@ synthetic/live scenes; prefs files that cannot be loaded are reported and never 
 Headless/live cases run with `--no-prism-install` so missing-root cases assert the root is not
 created and the install action stays hidden.
 
+### Modpack icons, fullscreen defaults, unstarted detection and `.mrpack` export (post-M5)
+
+- Real Prism icons: `decksplit-prism` loads `PrismLauncher/icons/<iconKey>.{webp,png,jpg,jpeg,svg}`
+  with PNG/JPEG/WebP magic validation (WebP supported by Rune image loading) and falls back to the
+  initial-letter tile when no safe icon is available.
+- Fullscreen defaults: `decksplit4.configure_all_fullscreen(root)` updates every safe instance
+  directory (`fullscreen:true`, plus `exclusiveFullscreen:true` on modern Minecraft unless
+  `DECKSPLIT_FULLSCREEN_MODE=borderless`). It runs on legacy `enable`/`launch`, bridge `prepare`,
+  bridge `ensure-fullscreen`, and once after the app's first live catalog scan.
+- Unstarted instances: catalog detection treats a positive `lastLaunchTime`/`lastTimePlayed`/
+  `totalTimePlayed` in `instance.cfg` or a regular `.log` file under `minecraft/logs`/`.minecraft/logs`
+  as started. Options/config files alone do not count. Unstarted base packs remain selectable but
+  add a readiness blocker and disable Play with the reason shown beside readiness.
+- `.mrpack` export: `backend/mrpack.py` (bridge command `export-mrpack --base-id ID [--output PATH]`)
+  atomically writes a pack from a matching cached Prism original (`prism-cache`), or rebuilds from
+  `mrpack/modrinth.index.json` + filtered game overrides (`rebuilt`), or generates a minimal index
+  from `mmc-pack.json` + `mods/.index/*.pw.toml` (`generated`). Default output is
+  `<root>/exports/<name>-<version>.mrpack`; symlinks and unsafe paths are rejected and instance
+  files are never modified. The pack picker exposes `Export .mrpack` with progress/result/error UI;
+  synthetic/fixture modes only log a simulation.
+- Host checks: `cd backend && python3 -m unittest -q test_v4 test_serverpack test_bridge test_mrpack`
+  and `python3 scripts/headless/run.py` (including `live_unstarted`, `live_export` and synthetic
+  `catalog_export_preview`). Real Deck WebP icons, fullscreen options, unstarted launch flow and
+  export file remain hardware validation items after deploy.
+
 ### Automatic Prism install verification (post-M5)
 
 ```bash

@@ -1135,3 +1135,46 @@ Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
   untouched.
 - **Next smallest task:** retry Play Minecraft on the Deck and confirm automatic runtime healing
   lets both slots start.
+
+## Post-M5 follow-up — 2026-12-21 / real Prism icons, fullscreen defaults, unstarted detection and `.mrpack` export
+
+- **Status:** implemented and host-verified; deployment and real Steam Deck confirmation pending.
+- **Implemented:**
+  - **Real Prism icons:** `decksplit-prism` now loads Prism `iconKey` icons in WebP in addition to
+    PNG/JPEG/SVG (magic validation accepts RIFF/WEBP; Rune image loading supports WebP), so modpack
+    tiles show the actual Prism icon and keep the initial-letter fallback only when no safe icon is
+    available.
+  - **Fullscreen for every instance:** `backend/decksplit4.py` `configure_all_fullscreen(root)`
+    applies Minecraft fullscreen to every safe instance directory (`fullscreen:true`, plus
+    `exclusiveFullscreen:true` on modern Minecraft unless `DECKSPLIT_FULLSCREEN_MODE=borderless`).
+    Called from legacy `enable`/`launch`, bridge `prepare`, new bridge `ensure-fullscreen`, and a
+    one-time app `bridge_sync` after the first live scan. Symlinks/hidden directories are skipped.
+  - **Unstarted base detection:** `instance.cfg` positive launch markers or a regular log file under
+    `minecraft/logs`/`.minecraft/logs` mark a pack started; options/config files alone do not.
+    Unstarted base packs stay listed (picker explains "Not started — launch once in Prism Launcher")
+    and add a core readiness blocker that disables Play and shows the error beside readiness.
+  - **`.mrpack` export:** new `backend/mrpack.py` and bridge `export-mrpack --base-id ID [--output
+    PATH]` export an unmodified base pack atomically: matching Prism cached original (`prism-cache`),
+    otherwise rebuild from `mrpack/modrinth.index.json` + filtered overrides (`rebuilt`), otherwise
+    synthesize from `mmc-pack.json` + `mods/.index/*.pw.toml` (`generated`). Default output
+    `<root>/exports/<name>-<version>.mrpack`; unsafe/symlink paths and generated bases are rejected.
+    App `pack_export.rs` runs a background worker and pack picker exposes `Export .mrpack` with
+    progress/success/error status; fixture/synthetic previews only log simulation.
+  - **UI polish:** centered the connection server-address text input content/placeholder
+    horizontally and vertically, and removed the live-mode "Live Prism" chip from the app header
+    (fixture preview retains its fixture-mode chip). Headless checks assert centered input bounds
+    and no live status chip.
+  - **Fixtures/tests:** added `not-started-base` and launch markers to started fixtures; updated
+    `live_refresh` expectation to 6 base packs; added `live_unstarted`, `live_export`,
+    `catalog_export_preview`, `backend/test_mrpack.py`, prism started/icon tests and core blocker
+    tests. Updated bridge protocol/README/BUILD docs and fixture README.
+- **Tests executed:**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo test --workspace` → all workspace tests pass (including new prism started/WebP and core
+    unstarted blocker tests).
+  - `cd backend && python3 -m unittest -q test_v4 test_serverpack test_bridge test_mrpack` → **45
+    tests OK**.
+  - `python3 scripts/headless/run.py` → **95/95 scripted headless checks passed**.
+- **Hardware validation pending:** confirm real WebP icons render on Deck, every existing base/player
+  instance gets fullscreen options, unstarted base disables Play with visible error, and binary
+  export file opens/imports in Prism/Modrinth.

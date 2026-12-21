@@ -272,6 +272,14 @@ impl State {
         } else {
             self.maybe_auto_install_prism(install_needed);
         }
+        if self.catalog.mode == crate::catalog::CatalogMode::Live && !self.catalog.fullscreen_synced
+        {
+            self.catalog.fullscreen_synced = true;
+            crate::bridge_sync::spawn_fullscreen_sync(
+                self.catalog.root.clone(),
+                self.session_launch.bridge_script.as_ref(),
+            );
+        }
     }
 
     pub(crate) fn apply_pack_preference(&mut self, pack_id: &str) {
@@ -368,6 +376,7 @@ mod tests {
                     minecraft: "Minecraft 1.21.1".into(),
                     loader: "Fabric".into(),
                     controlify: None,
+                    started: true,
                     icon: None,
                 },
                 CatalogPack {
@@ -376,6 +385,7 @@ mod tests {
                     minecraft: "Minecraft 1.20.1".into(),
                     loader: "Forge".into(),
                     controlify: None,
+                    started: true,
                     icon: None,
                 },
             ],

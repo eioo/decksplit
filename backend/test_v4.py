@@ -174,7 +174,17 @@ class TestV4(unittest.TestCase):
             self.assertEqual(v.configure_fullscreen(p),"fullscreen:true, exclusiveFullscreen:true")
             v.configure_fullscreen(p)
         self.assertEqual(opts.read_text(),"fullscreen:true\nexclusiveFullscreen:true\nrenderDistance:8\n")
-        self.assertFalse((self.base/"minecraft/options.txt").exists())
+        self.assertIn("fullscreen:true",(self.base/"minecraft/options.txt").read_text())
+    def test_enable_sets_fullscreen_for_all_instances(self):
+        self.assertIn("fullscreen:true",(self.base/"minecraft/options.txt").read_text())
+        other=self.prism/"instances/bar"
+        self.assertIn("fullscreen:true",(other/"minecraft/options.txt").read_text())
+        opts=other/"minecraft/options.txt"
+        opts.write_text("fullscreen:false\nexclusiveFullscreen:false\n")
+        (other/"mmc-pack.json").write_text(json.dumps({"components":[{"uid":"net.minecraft","version":"26.4.1"}]}))
+        with patch.dict(os.environ,{"DECKSPLIT_FULLSCREEN_MODE":"exclusive"}):
+            self.assertEqual(v.configure_all_fullscreen(self.root),["bar","foo"])
+        self.assertEqual(opts.read_text(),"fullscreen:true\nexclusiveFullscreen:true\n")
     def test_fullscreen_borderless_override(self):
         _,_,_,p=self.player()
         (p/"mmc-pack.json").write_text(json.dumps({"components":[{"uid":"net.minecraft","version":"26.4.1"}]}))

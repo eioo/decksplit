@@ -1,0 +1,32 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "dialog.pack_picker.export",
+      "hold": 0.05,
+      "t": 0.45
+    },
+    {
+      "type": "key",
+      "name": "Escape",
+      "t": 0.75
+    },
+    {
+      "type": "tap",
+      "key": "settings",
+      "hold": 0.05,
+      "t": 1.05
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings_menu.logs",
+      "hold": 0.05,
+      "t": 1.35
+    },
+    {
+      "t": 1.85,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

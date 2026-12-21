@@ -35,6 +35,7 @@ impl LobbyState {
                     minecraft: p.minecraft,
                     loader: p.loader,
                     controlify: p.controlify,
+                    started: p.started,
                 })
                 .collect(),
             selected_pack: raw.selected_pack,
@@ -301,6 +302,12 @@ impl LobbyState {
             blockers.push("Select a Minecraft instance.".into());
         }
         if let Some(pack) = self.selected_pack() {
+            if !pack.started {
+                blockers.push(format!(
+                    "{} has never been started. Launch it once in Prism Launcher to finish setup, then try again.",
+                    pack.name
+                ));
+            }
             if pack.controlify == Some(false) {
                 warnings.push(format!(
                     "{}: Controlify was not detected. In-game controller support may be missing; launch is still allowed.",

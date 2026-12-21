@@ -14,6 +14,7 @@ const MAX_LEGACY_BYTES: u64 = 8 * 1024 * 1024;
 pub(crate) struct InstanceCfg {
     pub name: Option<String>,
     pub icon_key: Option<String>,
+    pub launched: bool,
 }
 
 pub(crate) fn parse_instance_cfg(path: &Path) -> Result<InstanceCfg, String> {
@@ -38,6 +39,19 @@ pub(crate) fn parse_instance_cfg(path: &Path) -> Result<InstanceCfg, String> {
             let value = value.trim().trim_matches('"').trim();
             if !value.is_empty() {
                 cfg.icon_key = Some(value.to_string());
+            }
+        } else if !cfg.launched
+            && let Some(value) = line.split_once('=').and_then(|(key, value)| {
+                matches!(
+                    key.trim(),
+                    "lastLaunchTime" | "lastTimePlayed" | "totalTimePlayed"
+                )
+                .then_some(value)
+            })
+        {
+            let value = value.trim().trim_matches('"');
+            if value.parse::<u64>().is_ok_and(|number| number > 0) {
+                cfg.launched = true;
             }
         }
     }
@@ -157,10 +171,11 @@ pub(crate) fn load_icon(prism_dir: &Path, key: &str) -> Result<Option<Vec<u8>>, 
         || lower.ends_with(".jpg")
         || lower.ends_with(".jpeg")
         || lower.ends_with(".svg")
+        || lower.ends_with(".webp")
     {
         candidates.push(key.to_string());
     } else {
-        for ext in ["png", "jpg", "jpeg", "svg"] {
+        for ext in ["webp", "png", "jpg", "jpeg", "svg"] {
             candidates.push(format!("{key}.{ext}"));
         }
         candidates.push(key.to_string());
@@ -188,7 +203,7 @@ pub(crate) fn load_icon(prism_dir: &Path, key: &str) -> Result<Option<Vec<u8>>, 
             .map_err(|error| format!("cannot read icon {candidate}: {error}"))?;
         if !supported_image(&bytes) {
             return Err(format!(
-                "icon {candidate} is not a supported PNG, JPEG or SVG image"
+                "icon {candidate} is not a supported PNG, JPEG, WebP or SVG image"
             ));
         }
         return Ok(Some(bytes));
@@ -198,6 +213,9 @@ pub(crate) fn load_icon(prism_dir: &Path, key: &str) -> Result<Option<Vec<u8>>, 
 
 fn supported_image(bytes: &[u8]) -> bool {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(b"\xff\xd8\xff") {
+        return true;
+    }
+    if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         return true;
     }
     let trimmed = bytes

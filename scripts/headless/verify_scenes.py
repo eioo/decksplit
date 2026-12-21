@@ -78,6 +78,13 @@ def verify(name: str, tree: Tree) -> None:
         helper = element(tree, "dialog.connection.helper")
         check(helper.get("role") == "status", "valid helper should be status")
         check("Valid endpoint shape" in helper.get("text", ""), "valid helper text missing")
+        rect = server["rect"]
+        ink = server["inkBounds"]
+        check(
+            abs((ink[0] + ink[2] / 2) - (rect[0] + rect[2] / 2)) < 1.0
+            and abs((ink[1] + ink[3] / 2) - (rect[1] + rect[3] / 2)) < 1.0,
+            "text input content should be centered horizontally and vertically",
+        )
         apply = element(tree, "dialog.connection.apply")
         check(apply.get("role") == "button" and not apply.get("disabled"), "Apply should be enabled for valid draft")
         check(apply.get("label") in ("Apply", "", None), "enabled Apply should be a labelled button")
@@ -304,7 +311,7 @@ def verify(name: str, tree: Tree) -> None:
         check(element(tree, "open-prism-root").get("text") == "/home/deck/DeckSplit/data", "Open Prism should show managed root")
         check(element(tree, "open-prism-executable").get("text") == "/home/deck/DeckSplit/data/PrismLauncher/PrismLauncher", "Open Prism should show detected executable path")
         check(not tree.has_key("session-running"), "Open Prism must not start a session or game")
-        check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should replace fixture indicator")
+        check(not tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live header should not show a status chip")
     elif name == "catalog_picker_status":
         check(tree.dialog_keys() == ["pack-dialog"], "catalog pack picker should be open")
         root_text = element(tree, "dialog.pack_picker.catalog_root").get("text", "")
@@ -316,6 +323,12 @@ def verify(name: str, tree: Tree) -> None:
         check(tree.has_text("Controlify: unknown"), "unknown Controlify status should be labeled in live catalog")
         check(not tree.has_key("dialog.pack_picker.pick:decksplit-generated-1"), "generated player clone must not be listed")
         check(not tree.has_key("dialog.pack_picker.pick:legacy-player-pack"), "legacy generated clone must not be listed")
+        export = element(tree, "dialog.pack_picker.export")
+        check(export.get("role") == "button" and not export.get("disabled"), "picker should offer enabled .mrpack export for selected pack")
+        check(not tree.has_key("dialog.pack_picker.export_status") and not tree.has_key("dialog.pack_picker.export_error"), "idle picker should show no export status or error")
+    elif name == "catalog_export_preview":
+        check(tree.dialog_keys() == ["logs-dialog"], "synthetic export preview should end in Logs")
+        check(tree.has_text_containing("Export .mrpack is simulated in this preview scene; no file access for Fabulously Optimized"), "synthetic export should clearly log simulation without file access")
     elif name == "catalog_missing_root_blocked":
         check(tree.dialog_keys() == ["issues-dialog"], "details should open for missing root")
         check(tree.has_text_containing("Prism root not found at /home/deck/DeckSplit/data"), "missing root blocker missing")

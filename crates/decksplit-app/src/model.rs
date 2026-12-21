@@ -10,6 +10,7 @@ use rune::{TextEdit, Tx};
 
 use crate::catalog::CatalogUi;
 use crate::controller_runtime::{ControllerSource, ControllersUi};
+use crate::pack_export::PackExportUi;
 use crate::session_runtime::{LiveSessionUi, SessionLaunchConfig};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,6 +54,7 @@ pub struct State {
     pub window_focused: bool,
     pub session_launch: SessionLaunchConfig,
     pub live_session: LiveSessionUi,
+    pub pack_export: PackExportUi,
 }
 
 impl Default for State {
@@ -79,6 +81,7 @@ impl Default for State {
             window_focused: true,
             session_launch: SessionLaunchConfig::default(),
             live_session: LiveSessionUi::default(),
+            pack_export: PackExportUi::default(),
         }
     }
 }
@@ -248,7 +251,8 @@ pub fn poll(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
     let controllers = crate::controller_runtime::poll_controllers(s, seconds, tx);
     let session = crate::session_runtime::poll_session(s, seconds, tx);
     let install = crate::catalog_install::poll_prism_install(s, tx);
-    focus || catalog || controllers || session || install
+    let export = crate::pack_export::poll_pack_export(s, tx);
+    focus || catalog || controllers || session || install || export
 }
 
 /// Native window focus callback: controller input/navigation is only live while the window is

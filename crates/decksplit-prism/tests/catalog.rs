@@ -252,6 +252,8 @@ fn loads_safe_icons_and_rejects_unsafe_or_invalid_icons() {
     let root = temp.path();
     let icon = root.join("PrismLauncher/icons/good-icon.png");
     write(&icon, PNG_MAGIC);
+    let webp_icon = root.join("PrismLauncher/icons/webp-icon.webp");
+    write(&webp_icon, b"RIFF\x1a\x00\x00\x00WEBPVP8 fake");
 
     let dir = root.join("PrismLauncher/instances");
     write(
@@ -261,6 +263,14 @@ fn loads_safe_icons_and_rejects_unsafe_or_invalid_icons() {
     write(
         &dir.join("with-icon/mmc-pack.json"),
         br#"{"components":[{"uid":"net.minecraft","cachedVersion":"1.21.4"},{"uid":"net.fabricmc.fabric-loader","version":"0.16"}]}"#,
+    );
+    write(
+        &dir.join("with-webp/instance.cfg"),
+        b"name=With WebP\niconKey=webp-icon\n",
+    );
+    write(
+        &dir.join("with-webp/mmc-pack.json"),
+        br#"{"components":[{"uid":"net.minecraft","version":"1.21.4"}]}"#,
     );
     write(
         &dir.join("traversal/instance.cfg"),
@@ -311,6 +321,10 @@ fn loads_safe_icons_and_rejects_unsafe_or_invalid_icons() {
     assert_eq!(loaded.bytes, PNG_MAGIC);
     assert_eq!(with_icon.minecraft, "Minecraft 1.21.4");
     assert_eq!(with_icon.loader, "Fabric 0.16");
+    let with_webp = scan.packs.iter().find(|p| p.id == "with-webp").unwrap();
+    let webp = with_webp.icon.as_ref().expect("WebP icon loaded");
+    assert_eq!(webp.key, "webp-icon");
+    assert!(webp.bytes.starts_with(b"RIFF"));
 
     for id in ["traversal", "huge", "bad-magic", "linked-icon"] {
         let pack = scan.packs.iter().find(|p| p.id == id).unwrap();

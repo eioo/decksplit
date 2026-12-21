@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use decksplit_core::BasePack;
 
-use crate::parse::{load_icon, parse_instance_cfg, parse_mmc_pack, read_legacy_generated_ids};
+use crate::parse::{
+    InstanceCfg, load_icon, parse_instance_cfg, parse_mmc_pack, read_legacy_generated_ids,
+};
 use crate::root::{
     default_instances_dir, default_prism_dir, detect_prism_executable, reject_symlink,
     safe_component,
@@ -49,6 +51,7 @@ pub struct CatalogPack {
     pub loader: String,
     /// `None` means metadata is not available yet; never guessed from a filename.
     pub controlify: Option<bool>,
+    pub started: bool,
     pub icon: Option<CatalogIcon>,
 }
 
@@ -60,6 +63,7 @@ impl CatalogPack {
             minecraft: self.minecraft.clone(),
             loader: self.loader.clone(),
             controlify: self.controlify,
+            started: self.started,
         }
     }
 }
@@ -276,6 +280,37 @@ fn issue(instance_id: &str, message: String) -> CatalogIssue {
     }
 }
 
+fn detect_started(instance: &Path, cfg: &InstanceCfg) -> bool {
+    if cfg.launched {
+        return true;
+    }
+    for game_name in ["minecraft", ".minecraft"] {
+        let logs = instance.join(game_name).join("logs");
+        let Ok(meta) = std::fs::symlink_metadata(&logs) else {
+            continue;
+        };
+        if meta.file_type().is_symlink() || !meta.is_dir() {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&logs) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                continue;
+            }
+            if entry.file_name().to_string_lossy().ends_with(".log") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn read_instance(
     prism_dir: &Path,
     id: &str,
@@ -291,6 +326,7 @@ fn read_instance(
         return Err("instance.cfg is not a regular file".into());
     }
     let cfg = parse_instance_cfg(&cfg_path)?;
+    let started = detect_started(instance, &cfg);
 
     let pack_path = instance.join("mmc-pack.json");
     let pack_meta =
@@ -333,6 +369,7 @@ fn read_instance(
             .loader
             .unwrap_or_else(|| "Unknown loader".to_string()),
         controlify: crate::controlify::detect_controlify(instance),
+        started,
         icon,
     };
     Ok((pack, warnings))

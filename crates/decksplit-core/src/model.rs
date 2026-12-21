@@ -4,6 +4,10 @@ use serde::Deserialize;
 
 use crate::geometry::LayoutChoice;
 
+pub(crate) fn default_started() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct BasePack {
     pub id: String,
@@ -11,6 +15,8 @@ pub struct BasePack {
     pub minecraft: String,
     pub loader: String,
     pub controlify: Option<bool>,
+    #[serde(default = "default_started")]
+    pub started: bool,
 }
 
 impl BasePack {

@@ -67,6 +67,7 @@ fn live_state_with_devices(dir: &Path) -> State {
         minecraft: "1.21".into(),
         loader: "Fabric".into(),
         controlify: Some(false),
+        started: true,
     }];
     state.lobby.selected_pack = Some("foo".into());
     state.lobby.layout = LayoutChoice::TopBottom;

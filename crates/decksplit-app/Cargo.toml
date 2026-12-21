@@ -10,3 +10,4 @@ decksplit-platform = { path = "../decksplit-platform" }
 decksplit-prism = { path = "../decksplit-prism" }
 decksplit-runtime = { path = "../decksplit-runtime" }
 rune = { workspace = true, default-features = true }
+serde_json = { workspace = true }
