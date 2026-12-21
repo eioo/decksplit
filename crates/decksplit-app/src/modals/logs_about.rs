@@ -117,7 +117,7 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         .border(1.0, ui.p.separator)
         .child(info_row(
             "Milestone",
-            "M3 — live controller discovery, remembered assignments and controller navigation (no game launch)",
+            "M5 — live Prism catalog/controllers, maintained explicit-player bridge and isolated session preparation (hardware validation pending)",
             ui,
         ))
         .child(info_row(
@@ -127,17 +127,17 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         ))
         .child(info_row(
             "State / tests",
-            "decksplit-core pure reducer, validation, geometry, controller navigation and matching; decksplit-prism read-only catalog and native preferences; decksplit-platform read-only sysfs/evdev discovery, hashing and replay fixtures",
+            "decksplit-core pure reducer, validation, geometry, controller navigation and matching; decksplit-prism read-only catalog and native preferences; decksplit-platform read-only sysfs/evdev discovery, hashing and replay fixtures; decksplit-runtime Gamescope/Bubblewrap isolation, owned-group supervision and M5 session plan",
             ui,
         ))
         .child(info_row(
             "Prism",
-            "Read-only discovery of PrismLauncher/instances, instance.cfg, mmc-pack.json and safe icons; generated player IDs are hidden using legacy v4 state. Prism metadata and legacy v4 state are never modified.",
+            "Discovery of PrismLauncher/instances, instance.cfg, mmc-pack.json and safe icons; generated player IDs are hidden using legacy v4 state. Catalog scanning never modifies Prism metadata; live Play delegates explicit-alias preparation and launch to the maintained backend bridge, which keeps legacy v4 state intact.",
             ui,
         ))
         .child(info_row(
             "Open Prism",
-            "Launches only the detected portable Prism Launcher executable; no Minecraft, Java or runtime process is started.",
+            "Launches only the detected portable Prism Launcher executable directly; no Minecraft/Java session is started by Open Prism.",
             ui,
         ))
         .child(info_row(
@@ -152,7 +152,7 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         ))
         .child(info_row(
             "Runtime",
-            "No Gamescope, Bubblewrap, input masking, global key injection or Minecraft process is started (runtime work is M4/M5).",
+            "Live Play builds a Gamescope/Bubblewrap session plan and runs the maintained bridge inside each isolated slot with owned-process-group supervision, cancellation and clean return. Fixture Play remains simulation-only. No device grabs, permission changes or global key injection are used; physical Gamescope/Deck/Bridge validation is pending.",
             ui,
         ))
         .child(info_row(
@@ -180,7 +180,7 @@ pub(super) fn about_modal(s: &State, ui: &Ui) -> El {
         ui,
     )
     .child(
-        text("An original native Rust + Rune lobby for local Minecraft Java split-screen on Steam Deck. M3 reads the managed Prism catalog and controllers read-only, remembers opaque controller assignments in native preferences and adds app-level controller navigation; game launch remains simulated.")
+        text("An original native Rust + Rune lobby for local Minecraft Java split-screen on Steam Deck. It discovers the managed Prism catalog and controllers, remembers opaque controller assignments in native preferences, and prepares isolated explicit-player sessions through the maintained bridge; fixture Play remains simulated and physical hardware validation is pending.")
             .font(BODY_MED)
             .color(ui.p.text_primary)
             .w_full()

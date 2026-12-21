@@ -1,4 +1,4 @@
-//! Fixture-only simulated running and failure screens.
+//! Simulated and live session screens.
 
 use decksplit_core::SessionState;
 use decksplit_core::geometry::LayoutChoice;
@@ -11,7 +11,12 @@ use crate::ui::{
 };
 use rune::{El, Tx, col, row, text};
 
-fn banner(label: &str, color: rune::Color, icon_def: &'static rune::Icon, ui: &Ui) -> El {
+pub(super) fn banner(
+    label: &str,
+    color: rune::Color,
+    icon_def: &'static rune::Icon,
+    ui: &Ui,
+) -> El {
     row()
         .gap(8.0)
         .center_y()
@@ -24,7 +29,7 @@ fn banner(label: &str, color: rune::Color, icon_def: &'static rune::Icon, ui: &U
         .child(text(label.to_string()).font(CAPTION_MED).color(color))
 }
 
-fn layout_text(slots: usize, layout: LayoutChoice) -> String {
+pub(super) fn layout_text(slots: usize, layout: LayoutChoice) -> String {
     match (slots, layout) {
         (4, LayoutChoice::Automatic) => "Automatic 2×2 grid".into(),
         (3, LayoutChoice::Automatic) => "Automatic, large left + two right".into(),
@@ -34,6 +39,9 @@ fn layout_text(slots: usize, layout: LayoutChoice) -> String {
 }
 
 pub fn session_screen(s: &State, ui: &Ui) -> El {
+    if let Some(phase) = &s.live_session.phase {
+        return super::live_session::live_session_screen(s, phase, ui);
+    }
     match &s.lobby.session {
         SessionState::Idle => col(),
         SessionState::SimulatedRunning {

@@ -24,6 +24,17 @@ fn details_button(ui: &Ui) -> El {
 
 fn play_button(s: &State, ready: bool, first_blocker: &str, ui: &Ui) -> El {
     let height = if ui.comfortable() { 58.0 } else { 52.0 };
+    let live = s.catalog.mode == crate::catalog::CatalogMode::Live;
+    let label = if live {
+        "Play Minecraft"
+    } else {
+        "Simulate Minecraft"
+    };
+    let accessible = if live {
+        "Play Minecraft in isolated split-screen slots"
+    } else {
+        "Simulate Minecraft — fixture simulation only"
+    };
     if ready {
         let label_font = if ui.compact() { BUTTON } else { PRIMARY_LABEL };
         let min_w = if ui.comfortable() {
@@ -33,7 +44,7 @@ fn play_button(s: &State, ready: bool, first_blocker: &str, ui: &Ui) -> El {
         } else {
             236.0
         };
-        focusable("play", "Simulate Minecraft — fixture simulation only", ui)
+        focusable("play", accessible, ui)
             .h(height)
             .min_w(min_w)
             .px(if ui.compact() { 16.0 } else { 22.0 })
@@ -44,17 +55,13 @@ fn play_button(s: &State, ready: bool, first_blocker: &str, ui: &Ui) -> El {
             .border(1.0, ui.p.action)
             .hover_fill(ui.p.action_hover)
             .press_fill(ui.p.action)
-            .on_press(|s: &mut State, tx: &mut Tx| s.play_fixture(tx))
+            .on_press(|s: &mut State, tx: &mut Tx| s.play(tx))
             .child(icon(
                 &icons::PLAY,
                 if ui.compact() { 18.0 } else { 20.0 },
                 ui.p.on_action,
             ))
-            .child(
-                text("Simulate Minecraft")
-                    .font(label_font)
-                    .color(ui.p.on_action),
-            )
+            .child(text(label).font(label_font).color(ui.p.on_action))
     } else {
         let min_w = if ui.comfortable() {
             268.0
@@ -63,10 +70,9 @@ fn play_button(s: &State, ready: bool, first_blocker: &str, ui: &Ui) -> El {
         } else {
             236.0
         };
-        let _ = s;
         el().key("play")
             .role("button")
-            .label(format!("Simulate Minecraft — unavailable: {first_blocker}"))
+            .label(format!("{label} — unavailable: {first_blocker}"))
             .disabled(true)
             .aria_disabled(true)
             .focusable(false)
@@ -84,7 +90,7 @@ fn play_button(s: &State, ready: bool, first_blocker: &str, ui: &Ui) -> El {
                 ui.p.text_disabled,
             ))
             .child(
-                text("Simulate Minecraft")
+                text(label)
                     .font(if ui.compact() { BUTTON } else { PRIMARY_LABEL })
                     .color(ui.p.text_disabled),
             )
@@ -97,6 +103,7 @@ pub fn footer(s: &State, ui: &Ui) -> El {
     let active = s.lobby.active_slot_count();
     let layout_label = crate::labels::resolved_layout_label(s.lobby.layout, active);
     let has_issues = !blockers.is_empty() || !warnings.is_empty() || !diagnostics.is_empty();
+    let live = s.catalog.mode == crate::catalog::CatalogMode::Live;
 
     let main_line = if ready {
         row()
@@ -106,9 +113,13 @@ pub fn footer(s: &State, ui: &Ui) -> El {
             .center_y()
             .child(icon(&icons::CHECK, 20.0, ui.p.success))
             .child(
-                text("Ready to simulate")
-                    .font(BUTTON_SMALL)
-                    .color(ui.p.text_primary),
+                text(if live {
+                    "Ready to play"
+                } else {
+                    "Ready to simulate"
+                })
+                .font(BUTTON_SMALL)
+                .color(ui.p.text_primary),
             )
     } else {
         row()

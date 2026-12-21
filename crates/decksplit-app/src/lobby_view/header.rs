@@ -10,8 +10,8 @@ pub fn header(s: &State, ui: &Ui) -> El {
     let (indicator_key, indicator_label, indicator_text, tone) = if s.catalog.live_ui() {
         (
             "catalog-indicator",
-            "Read-only Prism catalog with live controllers — no game is launched",
-            "Read-only Prism",
+            "Live Prism catalog with live controllers — Play launches isolated Minecraft slots",
+            "Live Prism",
             ui.p.success,
         )
     } else {

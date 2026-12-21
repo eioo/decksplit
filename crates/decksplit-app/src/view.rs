@@ -25,7 +25,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             }
             match &ev.key {
                 Key::Escape
-                    if s.overlay.is_none() && !matches!(s.lobby.session, SessionState::Idle) =>
+                    if s.overlay.is_none()
+                        && (s.live_session.is_active()
+                            || !matches!(s.lobby.session, SessionState::Idle)) =>
                 {
                     s.stop_session(tx);
                     true
@@ -35,7 +37,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         })
         .child(header(s, &ui));
 
-    if matches!(s.lobby.session, SessionState::Idle) {
+    if matches!(s.lobby.session, SessionState::Idle) && !s.live_session.is_active() {
         if is_narrow(&ui) {
             root = root.child(lobby_scroll(s, &ui));
         } else {

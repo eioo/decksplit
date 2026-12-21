@@ -1,4 +1,4 @@
-//! DeckSplit M3: read-only Prism catalog, live controller discovery/navigation and remembered assignments; still no game launch.
+//! DeckSplit M5: native Rune lobby with live controllers, Prism catalog and isolated explicit-player session launch.
 
 #![forbid(unsafe_code)]
 
@@ -13,6 +13,10 @@ mod lobby_view;
 mod modals;
 mod model;
 mod scenes;
+mod scenes_live;
+mod session_events;
+mod session_runtime;
+mod session_worker;
 mod theme;
 mod ui;
 mod view;
@@ -35,6 +39,8 @@ use scenes::{
     scene_player_details, scene_player_swap, scene_running, scene_settings, scene_swap_confirm,
     scene_swapped, scene_three_players, scene_warning,
 };
+use scenes_live::{scene_live_failed, scene_live_preparing, scene_live_running};
+use session_runtime::SessionLaunchConfig;
 
 fn resolve_launch_root() -> (PathBuf, String) {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -108,9 +114,71 @@ fn resolve_controller_source() -> ControllerSource {
     ControllerSource::Host
 }
 
+fn resolve_session_launch_config() -> SessionLaunchConfig {
+    let mut config = SessionLaunchConfig::default();
+    if let Some(value) = std::env::var_os("DECKSPLIT_RUNTIME_DISPLAY") {
+        if value == "direct" {
+            config.use_gamescope = false;
+            config.enable_kwin = false;
+        } else if value == "gamescope" {
+            config.use_gamescope = true;
+        }
+    }
+    if let Some(path) = std::env::var_os("DECKSPLIT_BRIDGE")
+        .map(PathBuf::from)
+        .filter(|path| !path.as_os_str().is_empty())
+    {
+        config.bridge_script = Some(path);
+    }
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let mut index = 0;
+    while index < args.len() {
+        let text = args[index].to_string_lossy();
+        if text == "--runtime-display" {
+            if let Some(value) = args.get(index + 1).and_then(|value| value.to_str()) {
+                if value == "direct" {
+                    config.use_gamescope = false;
+                    config.enable_kwin = false;
+                } else if value == "gamescope" {
+                    config.use_gamescope = true;
+                }
+            }
+            index += 2;
+            continue;
+        }
+        if let Some(value) = text.strip_prefix("--runtime-display=") {
+            if value == "direct" {
+                config.use_gamescope = false;
+                config.enable_kwin = false;
+            } else if value == "gamescope" {
+                config.use_gamescope = true;
+            }
+            index += 1;
+            continue;
+        }
+        if text == "--bridge" {
+            if let Some(value) = args.get(index + 1).map(PathBuf::from)
+                && !value.as_os_str().is_empty()
+            {
+                config.bridge_script = Some(value);
+            }
+            index += 2;
+            continue;
+        }
+        if let Some(value) = text.strip_prefix("--bridge=")
+            && !value.is_empty()
+        {
+            config.bridge_script = Some(PathBuf::from(value));
+        }
+        index += 1;
+    }
+    config
+}
+
 fn main() {
     let (root, source) = resolve_launch_root();
     let controller_source = resolve_controller_source();
+    let session_launch = resolve_session_launch_config();
     let spec = AppSpec::<State> {
         scenes: &[
             ("default", scene_default),
@@ -154,21 +222,25 @@ fn main() {
             ("controller-conflict", scene_controller_conflict),
             ("controller-port", scene_controller_port),
             ("controllers-virtual", scene_controllers_virtual),
+            ("live-preparing", scene_live_preparing),
+            ("live-running", scene_live_running),
+            ("live-failed", scene_live_failed),
         ],
         min_size: Some((720.0, 540.0)),
         setup: Some(|s: &mut State, waker: rune::Waker| {
             catalog::setup_catalog(s, waker.clone());
-            controller_runtime::setup_controller_runtime(s, waker);
+            controller_runtime::setup_controller_runtime(s, waker.clone());
+            session_runtime::setup_session_runtime(s, waker);
         }),
         poll: Some(model::poll),
         ..AppSpec::new(
-            "DeckSplit — M3 controllers and Prism catalog",
+            "DeckSplit — M5 isolated Minecraft session",
             (1280.0, 800.0),
             State::default,
             view::view,
         )
     };
-    let app = spec.with_init(move || State::live(root, source, controller_source));
+    let app = spec.with_init(move || State::live(root, source, controller_source, session_launch));
     let ready_handle = app.handle();
     app.on_ready(move |_| {
         let handle = ready_handle.clone();

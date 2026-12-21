@@ -304,6 +304,14 @@ impl State {
         tx.instant();
     }
 
+    pub fn play(&mut self, tx: &mut Tx) {
+        if self.catalog.mode == crate::catalog::CatalogMode::Live {
+            self.play_live(tx);
+        } else {
+            self.play_fixture(tx);
+        }
+    }
+
     pub fn play_fixture(&mut self, tx: &mut Tx) {
         let validation = self.lobby.play_fixture();
         let blockers = validation.blockers.len();
@@ -343,6 +351,10 @@ impl State {
     }
 
     pub fn stop_session(&mut self, tx: &mut Tx) {
+        if self.live_session.is_active() {
+            self.cancel_live_session(tx);
+            return;
+        }
         self.lobby.stop_session();
         self.log("Left simulated session — returned to lobby");
         tx.focus_when_shown("play", true);

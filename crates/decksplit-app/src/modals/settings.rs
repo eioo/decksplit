@@ -104,7 +104,7 @@ pub(super) fn menu_modal(s: &State, ui: &Ui) -> El {
             .child(menu_item(
                 "dialog.settings_menu.about",
                 "About DeckSplit",
-                "M3 milestone, toolkit pin and safety notes",
+                "M5 milestone, toolkit pin and safety notes",
                 &icons::INFO,
                 Overlay::About,
                 false,
@@ -346,7 +346,7 @@ pub(super) fn settings_modal(s: &State, ui: &Ui) -> El {
     let note = if live_ui {
         "Native preferences (players, opaque controller fingerprints and friendly labels) are stored in decksplit-native.json (schema 1), separate from legacy decksplit-v4.json; invalid or newer-schema files are reported and never overwritten. No Minecraft launch occurs."
     } else {
-        "Fixture mode never reads or writes native preferences and never accesses real devices. Live mode stores decksplit-native.json separately from legacy v4 state; Play remains a fixture simulation in M3."
+        "Fixture mode never reads or writes native preferences and never accesses real devices. Live mode stores decksplit-native.json separately from legacy v4 state; Play prepares isolated slots through the maintained bridge in live mode and remains a fixture simulation in fixture/synthetic scenes."
     };
     let note_el = text(note)
         .font(CAPTION)

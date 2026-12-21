@@ -6,6 +6,7 @@ pub mod details_assign;
 pub mod details_swap;
 pub mod issues;
 pub mod join;
+pub mod live_session;
 pub mod logs_about;
 pub mod pack_picker;
 pub mod player_details;

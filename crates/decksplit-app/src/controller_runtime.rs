@@ -338,7 +338,9 @@ impl State {
                 if self.overlay.is_some() {
                     self.close_overlay(tx);
                     true
-                } else if !matches!(self.lobby.session, SessionState::Idle) {
+                } else if self.live_session.is_active()
+                    || !matches!(self.lobby.session, SessionState::Idle)
+                {
                     self.stop_session(tx);
                     true
                 } else {

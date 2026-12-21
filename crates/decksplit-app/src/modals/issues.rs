@@ -197,7 +197,7 @@ pub(super) fn issues_modal(s: &State, ui: &Ui) -> El {
             );
     }
     let note = if s.catalog.live_ui() {
-        "M3 read-only catalog and controllers: Prism metadata, devices, input and legacy v4 state are never modified or grabbed; no game launch occurs. Play remains a fixture simulation."
+        "Catalog scans and controller discovery are read-only and never grab input. Fixture Play is simulation-only; live Play prepares isolated slots through the maintained bridge, which may update legacy v4 state and player instances within the managed root."
     } else {
         "Fixture only: validation is the same pure core policy used by Play; no launch, real device capture or Prism access occurs."
     };

@@ -27,6 +27,7 @@ dependencies = [
  "decksplit-core",
  "decksplit-platform",
  "decksplit-prism",
+ "decksplit-runtime",
  "rune",
 ]
 

@@ -10,6 +10,7 @@ use rune::{TextEdit, Tx};
 
 use crate::catalog::CatalogUi;
 use crate::controller_runtime::{ControllerSource, ControllersUi};
+use crate::session_runtime::{LiveSessionUi, SessionLaunchConfig};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DetailsView {
@@ -49,6 +50,8 @@ pub struct State {
     pub events: Vec<String>,
     pub focused_preview_player: Option<String>,
     pub initial_focus_pending: bool,
+    pub session_launch: SessionLaunchConfig,
+    pub live_session: LiveSessionUi,
 }
 
 impl Default for State {
@@ -72,20 +75,26 @@ impl Default for State {
             ],
             focused_preview_player: None,
             initial_focus_pending: true,
+            session_launch: SessionLaunchConfig::default(),
+            live_session: LiveSessionUi::default(),
         }
     }
 }
 
 impl State {
-    /// Initial state for a real launch: read-only Prism catalog, live controller discovery and
-    /// persisted native preferences. Player/controller assignment starts from prefs or empty
-    /// bindings, never from fixture controller keys.
+    /// Initial state for a real launch: read-only Prism catalog, live controller discovery,
+    /// persisted native preferences and M5 isolated-slot session launch. Player/controller
+    /// assignment starts from prefs or empty bindings, never from fixture controller keys.
     pub fn live(
         root: PathBuf,
         root_source: impl Into<String>,
         controller_source: ControllerSource,
+        session_launch: SessionLaunchConfig,
     ) -> Self {
-        let mut state = Self::default();
+        let mut state = Self {
+            session_launch,
+            ..Self::default()
+        };
         let root_source = root_source.into();
         let controller_label = controller_source.label();
         state.catalog = CatalogUi::live(root.clone(), root_source.clone());
@@ -100,7 +109,7 @@ impl State {
         state.server_input = TextEdit::new("");
         state.lobby.last_validation = None;
         state.events = vec![format!(
-            "Live mode — read-only Prism root {} (source: {}); controllers: {}; no game launch.",
+            "Live mode — managed Prism root {} (source: {}); controllers: {}; Play prepares isolated slots via the maintained bridge.",
             root.display(),
             root_source,
             controller_label
@@ -233,7 +242,8 @@ pub fn poll(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
     let focus = initial_focus_poll(s, seconds, tx);
     let catalog = crate::catalog::poll_catalog(s, tx);
     let controllers = crate::controller_runtime::poll_controllers(s, seconds, tx);
-    focus || catalog || controllers
+    let session = crate::session_runtime::poll_session(s, seconds, tx);
+    focus || catalog || controllers || session
 }
 
 /// One-time deterministic initial-focus rule for the main lobby/session.
@@ -249,6 +259,14 @@ pub fn initial_focus_poll(s: &mut State, _seconds: f64, tx: &mut Tx) -> bool {
         return false;
     }
     s.initial_focus_pending = false;
+    if let Some(phase) = &s.live_session.phase {
+        let key = match phase.stage {
+            crate::session_runtime::LiveSessionStage::Failed { .. } => "session-return-lobby",
+            _ => "stop-session",
+        };
+        tx.focus_when_shown(key, true);
+        return true;
+    }
     let key = match &s.lobby.session {
         decksplit_core::SessionState::SimulatedRunning { .. } => "stop-session".to_string(),
         decksplit_core::SessionState::SimulatedFailed { .. } => "retry-session".to_string(),

@@ -369,7 +369,7 @@ fn synthetic_packs(include_duplicate: bool) -> Vec<BasePack> {
     packs
 }
 
-fn synthetic_catalog_ready(include_duplicate: bool) -> State {
+pub(crate) fn synthetic_catalog_ready(include_duplicate: bool) -> State {
     let mut s = State {
         catalog: CatalogUi::synthetic(
             "/home/deck/partydeck-minecraft",
