@@ -372,8 +372,8 @@ fn synthetic_packs(include_duplicate: bool) -> Vec<BasePack> {
 pub(crate) fn synthetic_catalog_ready(include_duplicate: bool) -> State {
     let mut s = State {
         catalog: CatalogUi::synthetic(
-            "/home/deck/partydeck-minecraft",
-            "default ~/partydeck-minecraft",
+            "/home/deck/DeckSplit/partydeck-minecraft",
+            "default next to executable",
         ),
         events: vec!["Synthetic read-only Prism catalog preview — no filesystem access.".into()],
         ..State::default()
@@ -407,8 +407,8 @@ pub(crate) fn synthetic_catalog_ready(include_duplicate: bool) -> State {
 pub(crate) fn synthetic_catalog_unavailable(status: CatalogStatus) -> State {
     let mut s = State {
         catalog: CatalogUi::synthetic(
-            "/home/deck/partydeck-minecraft",
-            "default ~/partydeck-minecraft",
+            "/home/deck/DeckSplit/partydeck-minecraft",
+            "default next to executable",
         ),
         events: vec!["Synthetic Prism catalog state preview — no filesystem access.".into()],
         ..State::default()
@@ -469,7 +469,7 @@ pub fn scene_catalog_stale(s: &mut State) {
 
 pub fn scene_catalog_invalid(s: &mut State) {
     *s = synthetic_catalog_unavailable(CatalogStatus::Error(
-        "Cannot read /home/deck/partydeck-minecraft/PrismLauncher/instances: Permission denied"
+        "Cannot read /home/deck/DeckSplit/partydeck-minecraft/PrismLauncher/instances: Permission denied"
             .into(),
     ));
     s.log("Synthetic catalog scan error state");

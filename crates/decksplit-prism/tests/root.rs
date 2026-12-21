@@ -2,22 +2,34 @@ use decksplit_core::geometry::LayoutChoice;
 use decksplit_prism::{resolve_root, root_from_env, safe_component};
 
 #[test]
-fn root_resolution_prefers_explicit_override_then_home_default() {
-    let home = std::path::Path::new("/home/deck");
-    let resolved = resolve_root(Some(home), None);
-    assert_eq!(resolved.root, home.join("partydeck-minecraft"));
+fn root_resolution_prefers_explicit_override_then_executable_directory_default() {
+    let exe = std::path::Path::new("/home/deck/Applications/DeckSplit/decksplit-app");
+    let resolved = resolve_root(Some(exe), None);
+    assert_eq!(
+        resolved.root,
+        std::path::Path::new("/home/deck/Applications/DeckSplit/partydeck-minecraft")
+    );
     assert!(!resolved.from_env);
 
     let explicit = std::path::Path::new("/tmp/fixture-root");
-    let resolved = resolve_root(Some(home), Some(explicit));
+    let resolved = resolve_root(Some(exe), Some(explicit));
     assert_eq!(resolved.root, explicit);
     assert!(resolved.from_env);
 
     let empty = std::path::Path::new("");
-    let resolved = resolve_root(Some(home), Some(empty));
-    assert_eq!(resolved.root, home.join("partydeck-minecraft"));
+    let resolved = resolve_root(Some(exe), Some(empty));
+    assert_eq!(
+        resolved.root,
+        std::path::Path::new("/home/deck/Applications/DeckSplit/partydeck-minecraft")
+    );
     assert!(!resolved.from_env);
 
+    // Bare executable names and unavailable executable paths fall back to `./partydeck-minecraft`.
+    let resolved = resolve_root(Some(std::path::Path::new("decksplit-app")), None);
+    assert_eq!(
+        resolved.root,
+        std::path::PathBuf::from("./partydeck-minecraft")
+    );
     let resolved = resolve_root(None, None);
     assert_eq!(
         resolved.root,

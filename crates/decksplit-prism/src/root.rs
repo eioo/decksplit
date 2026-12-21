@@ -17,27 +17,30 @@ pub struct RootConfig {
 }
 
 /// Resolve the app root without touching the environment: an explicit override wins, otherwise
-/// `<home>/partydeck-minecraft`. Kept pure so tests do not mutate process-global environment.
-pub fn resolve_root(home: Option<&Path>, override_root: Option<&Path>) -> RootConfig {
+/// `<executable directory>/partydeck-minecraft`. If the executable path is unavailable, fall back
+/// to `./partydeck-minecraft`. Kept pure so tests do not mutate process-global environment.
+pub fn resolve_root(executable: Option<&Path>, override_root: Option<&Path>) -> RootConfig {
     if let Some(root) = override_root.filter(|path| !path.as_os_str().is_empty()) {
         return RootConfig {
             root: root.to_path_buf(),
             from_env: true,
         };
     }
-    let home = home
+    let base_dir = executable
+        .and_then(Path::parent)
+        .filter(|parent| !parent.as_os_str().is_empty())
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
     RootConfig {
-        root: home.join(DEFAULT_ROOT_DIR),
+        root: base_dir.join(DEFAULT_ROOT_DIR),
         from_env: false,
     }
 }
 
 pub fn root_from_env() -> RootConfig {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let executable = std::env::current_exe().ok();
     let override_root = std::env::var_os(ROOT_ENV).map(PathBuf::from);
-    resolve_root(home.as_deref(), override_root.as_deref())
+    resolve_root(executable.as_deref(), override_root.as_deref())
 }
 
 pub fn default_prism_dir(root: &Path) -> PathBuf {

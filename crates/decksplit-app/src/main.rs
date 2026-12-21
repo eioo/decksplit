@@ -72,13 +72,13 @@ fn resolve_launch_root() -> (PathBuf, String) {
     if let Some(root) = cli_root {
         return (root, "--root".into());
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let executable = std::env::current_exe().ok();
     let env_root = std::env::var_os(decksplit_prism::ROOT_ENV).map(PathBuf::from);
-    let resolved = decksplit_prism::resolve_root(home.as_deref(), env_root.as_deref());
+    let resolved = decksplit_prism::resolve_root(executable.as_deref(), env_root.as_deref());
     let source = if resolved.from_env {
         decksplit_prism::ROOT_ENV.to_string()
     } else {
-        "default ~/partydeck-minecraft".to_string()
+        "default next to executable".to_string()
     };
     (resolved.root, source)
 }

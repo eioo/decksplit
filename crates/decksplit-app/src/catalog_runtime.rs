@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn stale_generation_is_ignored_and_missing_last_pack_falls_back() {
-        let root = PathBuf::from("/home/deck/partydeck-minecraft");
+        let root = PathBuf::from("/home/deck/DeckSplit/partydeck-minecraft");
         let mut state = State {
             catalog: CatalogUi::synthetic(root.clone(), "--root"),
             ..State::default()
