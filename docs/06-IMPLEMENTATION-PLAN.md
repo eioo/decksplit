@@ -102,6 +102,8 @@ observations.
 
 **Exit gate:** two real games launch and play together on Steam Deck, selected pack and player data persist, no manual PartyDeck UI or handler setup for new native flow. Known-working v4 still works independently. Record real hardware observations, not just mocks.
 
+**Implementation status (2026-12-21):** host-verifiable M5 scope implemented and verified with a maintained `backend/` copy of legacy v0.4.3 plus explicit-player `bridge.py`, Rune-independent `decksplit-runtime` session plan/parser and `decksplit-session-cli`, app live Play preparation/launch/cancel/clean-return/failure UI, and `scripts/session_smoke.py` using temporary fixtures, fake Prism/Java and direct-bwrap slots (see `docs/PROGRESS.md`). Real Prism accounts/fullscreen, actual Minecraft/Java launch and per-player lock through Java exit, two real clients on a server, physical Steam Deck/controllers, Gamescope/KWin Desktop/Gaming Mode and v4 coexistence hardware validation remain pending because no physical Deck/Prism/`gamescope` hardware was available on this host; fixture/synthetic Play remains simulation-only.
+
 ## M6 — persistence and advanced pack management
 
 **Deliverable:** robust repeat-session behavior plus existing v4 features.

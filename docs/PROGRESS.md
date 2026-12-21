@@ -1,9 +1,12 @@
 # DeckSplit native — progress
 
 Hardware tests are only marked complete when run on actual Steam Deck hardware. M1.5 is
-fixture-only; M2 adds a read-only Prism catalog and native preference persistence on the host,
-but still performs no game launch and no real controller/device access. Actual Steam Deck/Prism
-hardware validation remains pending.
+fixture-only; M2 adds a read-only Prism catalog and native preference persistence on the host;
+M3 adds read-only controller discovery/navigation; M4 adds runtime isolation verified locally in
+direct-bwrap test mode; M5 adds the maintained explicit-player bridge, session coordinator and app
+live Play preparation/launch/cancel/return verified on the host with temporary fixtures, fake
+Prism/Java and direct-bwrap slots. Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation
+remains pending.
 
 ## M0 — 2026-12-20 / initial audit commit
 
@@ -601,3 +604,136 @@ hardware validation remains pending.
 - **Next smallest task:** host-complete user review of M4; then run pending Gamescope/KWin and
   Steam Deck/controller hardware validation when hardware is available, and proceed to M5 legacy
   Prism backend bridge/first real Minecraft session only after the M4 exit gate is accepted.
+
+## M5 — 2026-12-21 / maintained legacy bridge and isolated session preparation (partial: host-verified)
+
+- **Status:** partial / host-verified. Implemented the maintained legacy backend copy and
+  explicit-player bridge, Rune-independent session planning/coordinator CLI, source coordinator
+  and app live Play preparation/cancel/return/failure flow. Host evidence uses temporary fixture
+  roots, fake Prism/Java executables, synthetic evdev files and direct-bwrap slots. Real
+  PrismLauncher accounts/fullscreen/Java process lock, real Minecraft launch/two-client gameplay,
+  physical Steam Deck/controllers, Gamescope/KWin and Desktop/Gaming Mode focus/return remain
+  pending hardware validation. Backend was committed separately as `10440c7`; M5 Rust/app/scripts
+  and docs are committed in the M5 follow-up.
+- **Implemented:**
+  - Maintained backend copy under `backend/` (not `ref/`): legacy v0.4.3 files/tests kept intact
+    (27 legacy tests), provenance/README added. Legacy `decksplit.py` remains a documented
+    verbatim >500-line exception for old launch parity; new code is in `backend/bridge.py`
+    (464 lines).
+  - `backend/bridge.py`: explicit `list-packs --json`, `diagnose --json`, `prepare` and
+    `launch-player` commands. Validates alias (non-Guest 3–16 ASCII alphanumeric/underscore),
+    base ID, server and optional existing Prism account; uses legacy persistent
+    `decksplit-<hash>` player IDs; registers base packs without PartyDeck handler/`.pd2`
+    requirement; synchronizes mods/Controlify/fullscreen/runtime data roots; holds a per-player
+    `flock` through preparation, Prism launch and actual Java exit; emits allowlisted schema-1
+    JSON events on stdout with human/child logs on stderr; strips account/token/argv/env details
+    from events and logs; returns child exit status or `128+signal` (errors exit 1, argparse 2).
+  - `backend/BRIDGE-PROTOCOL.md` documents commands, events (`prepared`, `starting`,
+    `child_started`, `exited`, `error`), exit codes, security/privacy boundaries and legacy fallback.
+  - `crates/decksplit-runtime/src/session.rs` + `src/session_cli.rs` + `bin/decksplit-session-cli.rs`:
+    pure session request/alias/server/account/device/layout validation and plan building over the
+    existing M4 `RuntimePlan`; per-slot command
+    `python3 <bridge> --root ... launch-player --base-id ... --player-alias ...` inside isolated
+    slots; allowlisted schema-1 event parsing (`bridge_version` included; unexpected fields
+    dropped); `decksplit-session-cli` coordinator (`--root`, `--base-id`, `--player
+    ALIAS=HOST[:SANDBOX]`, `--bridge`, `--server`, `--account`, `--display
+    gamescope|direct`, `--screen`, `--layout`, `--enable-kwin`, `--out`, cancellation/wait/grace/
+    kill/spawn timing, `--dry-run`) reusing `SessionSupervisor` and writing sanitized evidence
+    manifests/logs. Session CLI is 493 lines; session module 294 lines.
+  - `crates/decksplit-app` live Play: new `session_runtime.rs`/`session_events.rs`/
+    `session_worker.rs`/`modals/live_session.rs` plus `scenes_live.rs` synthetic previews. In
+    `CatalogMode::Live`, Play builds explicit slots/devices from active players and latest
+    controller snapshot, passes server override (including empty string for manual LAN), resolves
+    bridge via `--bridge`/`DECKSPLIT_BRIDGE`/candidate paths, selects runtime display via
+    `--runtime-display direct|gamescope`/`DECKSPLIT_RUNTIME_DISPLAY` (default Gamescope+KWin;
+    direct disables KWin), validates via the shared runtime planner, spawns one owned worker,
+    streams allowlisted events/warnings (Controlify absent warns but launches), logs to
+    `<root>/v4-logs/decksplit-session`, supports Cancel/Escape stop of owned groups, auto-returns
+    to lobby on success/cancel, and shows a failure screen with Return to lobby. Fixture/synthetic
+    Play remains simulation-only. App crate now depends on path `decksplit-runtime` (`Cargo.lock`
+    updated).
+  - `scripts/session_smoke.py`: reproducible M5 coordinator smoke using a temp root, actual
+    maintained bridge wrapper (patches only host desktop-Prism guard), fake Prism launching a
+    fake `java` process, synthetic evdev files bound to slot-local `/dev/input/event41/42`,
+    explicit aliases Kalle/Alina, no handlers/PartyDeck, no token leakage, distinct legacy player
+    IDs and cancellation.
+  - App/headless M5 coverage: synthetic scene previews `live-preparing`, `live-running`,
+    `live-failed`; live headless cases `live_play_failure` (deterministic stale evdev node shows
+    failure screen, error/log hint, Return to lobby focus, no simulated running/footer) and
+    `live_play_dismiss` (Return to lobby logs clean dismissal and opens logs); copy/header/footer/
+    about/settings/issues labels updated from M3/no-launch wording to M5 live Play wording while
+    keeping fixture labels simulation-only. Module split restored `scenes.rs` to 575 lines (existing
+    pre-M5 size) by moving live synthetic scenes to `scenes_live.rs` (83 lines); other new app
+    modules are 388/265/195/294 lines and `session_events.rs` 265 lines.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo test --workspace --locked` → **100 passed** (app 10 including 3 new session
+    request/event/cancellation/failure tests; core 17 unit + 5 matching + 20 state; platform 6
+    unit + 5 replay; prism 16; runtime 21 including 4 new `tests/session.rs` tests covering
+    explicit-alias isolated two-slot bridge runs, validation/dry-run/plan edge cases, event/exit
+    parsing, and cancellation; headless output summarized as 100 passed / 22 suites).
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo build --workspace --locked` and `cargo build --workspace --release --locked` →
+    debug and release builds succeeded.
+  - `cd backend && python3 -m unittest -v test_bridge test_v4 test_serverpack` → **36 tests OK**
+    (9 new explicit-player bridge tests + 27 preserved legacy tests).
+  - `python3 scripts/runtime_smoke.py` → **PASS**: M4 two-slot direct-bwrap isolation,
+    cancellation and forced stubborn-descendant cleanup regression preserved.
+  - `python3 scripts/session_smoke.py` → **PASS**:
+    `PASS two-slot explicit-alias session (isolated devices, events, warnings)` and
+    `PASS session cancellation (owned group stopped cleanly)`. Evidence confirms both slots exit 0
+    with events `prepared → starting → child_started → exited`, Controlify warning propagated,
+    Kalle only sees `/dev/input/event41` and Alina only `event42` (unassigned `event43` absent),
+    fake Prism received `--offline/--profile Owner/--server 192.168.1.50:25565`, legacy state
+    schema 4 has two distinct IDs, no `v4-handlers`/`PartyDeck` dirs, and `SECRET-TOKEN` absent
+    from slot logs/manifest. Cancellation manifest has `cancelled=true`, slot
+    `stopped_by_request=true`, signal 15, no error.
+  - `python3 scripts/headless/scenes.py` → **135/135 scene artifacts rendered at scale 1** (44
+    scenes × 3 sizes + default/four-players/left-right at 1920×1080), including new
+    `live-preparing`, `live-running`, `live-failed` synthetic previews.
+  - `python3 scripts/headless/run.py` → **88/88 scripted headless checks passed** (69
+    fixture/synthetic + 19 live `--root`; includes 3 new synthetic live scene checks and 2 new
+    live failure/dismiss cases). Repository fixture directories remained unchanged (headless
+    before/after directory digest check passed; `git diff -- fixtures` clean); `ref/` untouched.
+- **Screenshot/tree artifacts:** Generated (gitignored) under `artifacts/m3/final/`:
+  - `artifacts/m3/final/scenes/screenshots/<scene>-<size>.png` and `trees/<scene>-<size>.json` +
+    `scenes-manifest.json` (135, including `live-preparing-*`, `live-running-*`, `live-failed-*`).
+  - `artifacts/m3/final/scripts/<case>-<size>.png` / `.json` + `manifest.json` (88; includes
+    `live_play_failure-1280x800.*`, `live_play_dismiss-1280x800.*`, `live_preparing-800x600.*`,
+    `live_running-1280x800.*`, `live_failed-1280x800.*`).
+  - `artifacts/m5/final/session-two-slots/manifest.json`, `logs/slot-0.log`, `logs/slot-1.log`,
+    `artifacts/m5/final/session-two-slots.json`, `artifacts/m5/final/session-cancel/manifest.json`,
+    `logs/slot-0.log`, `artifacts/m5/final/session-cancel.json`.
+- **Actual hardware tests (or pending):** not performed (no physical Steam Deck, real Prism
+  accounts/packs, `gamescope` or physical controllers available). Pending: real PrismLauncher
+  account selection/no chooser, real Minecraft Java launch and per-player Java lock through actual
+  exit, two real clients joining LAN/remote server and playing, selected pack/player data
+  persistence, fullscreen/Controlify on real packs, correct aliases and no cross-control under
+  Gamescope/KWin on Steam Deck Desktop/Gaming Mode, and known-working v4 launch coexistence.
+- **Decisions/deviations:** Kept legacy v0.4.3 files/tests as a maintained copy under `backend/`
+  rather than editing `ref/`; added the new bridge as a separate module and documented the
+  verbatim `decksplit.py` >500-line exception. Chose line-delimited allowlisted JSON events on
+  stdout with human/child logs on stderr and no secrets; per-player `flock` is acquired and held
+  through preparation/Prism/Java exit in `launch-player` so prepare/launch gaps cannot race.
+  Session planning validates inputs before spawn and invokes the bridge inside each existing
+  M4 isolated Bubblewrap slot. App live Play remains explicit about config (bridge path/display)
+  and fixture/synthetic Play stays simulation-only. Host session tests/smoke patch
+  `v.desktop_prism_closed` via a temporary wrapper because the host has an unrelated running
+  desktop `prismlauncher`; the real bridge still enforces its desktop-Prism guard. No real
+  Minecraft/Java launch was attempted on the host.
+- **Known flaws / limitations:** No real Minecraft/account/Java/Prism hardware validation; no
+  `gamescope` installed so production nested-display/KWin path is contract/plan-verified only;
+  host has no real controller/Deck hardware; app live failure/dismiss is headless-tested with a
+  deterministic stale evdev node, while live success/cancel paths are covered by runtime/session
+  unit/integration tests and `scripts/session_smoke.py`, not by an app success headless script
+  (no deterministic synthetic event-node mechanism in the app fixture path); `decksplit.py`
+  remains above 500 lines as a preserved legacy parity exception; release build still lacks Rune
+  headless tooling flags; upstream `ref/rune` workspace `hello` remains environment-blocked as
+  recorded in M0.
+- **Confirmation:** No real Minecraft/Java/Prism account launch, no physical device grabs, no
+  permission or system/global config changes, no global key injection, no `ref/` changes and no
+  repository fixture mutations. Host evidence writes only to gitignored `artifacts/` and temp
+  directories. Legacy v4 launch path stays available independently.
+- **Next smallest task:** review host-verified M5; when Steam Deck/Prism/Gamescope hardware is
+  available run the pending M5 hardware validation (one slot then two, real accounts/fullscreen/
+  server/two-client play, v4 coexistence), then proceed to M6 persistence/pack management.
