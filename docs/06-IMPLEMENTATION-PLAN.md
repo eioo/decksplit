@@ -88,6 +88,8 @@ observations.
 
 **Exit gate:** real two-slot harmless isolated programs operate with correct assigned controllers and panel size, return to lobby, no orphans or global permission changes. If blocked by source/license/dependency/platform issues, preserve old v4 as fallback and stop before game launches.
 
+**Implementation status (2026-12-21):** host-verifiable M4 scope implemented and verified with a new `decksplit-runtime` crate: pure PartyDeck-compatible Gamescope/Bubblewrap command planner, dependency/executable/stale-device validation, KWin script assets and DBus/Gaming Mode command planning, owned process-group supervision (SIGTERM grace, SIGKILL timeout, reverse cleanup/reaping, sanitized logs), `decksplit-runtime-cli` and harmless `decksplit-slot-probe`. Local direct-bwrap two-slot isolation used synthetic evdev/js/hidraw mappings and verified assigned-controller visibility/button decoding, masked unassigned devices, configured panel rectangles, graceful cancellation, forced stubborn-descendant cleanup, failed slot reporting, missing dependency/stale path errors and unrelated-process safety (see `docs/PROGRESS.md`). This host has no `gamescope`; real Gamescope nested-display panel size, KWin DBus script integration, Desktop/Gaming Mode focus/return and physical-controller/Deck validation remain pending and were not claimed. No Minecraft/Java launch or device grab/permission change was added; `--display direct` is an explicit local-only test backend without nested displays.
+
 ## M5 — legacy Prism backend bridge and first real Minecraft session
 
 **Deliverable:** native app orchestrates two actual Minecraft clients in isolated slots using existing backend behavior.

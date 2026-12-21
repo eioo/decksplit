@@ -2,8 +2,8 @@
 
 DeckSplit's own source is MIT licensed; see `LICENSE`. This workspace depends on the pinned Rune
 revision for its native UI and intentionally contains no `ref/` runtime dependency. No PartyDeck
-code was copied into DeckSplit during M0/M1; the findings below preserve attribution for the
-reference projects and for the later runtime-extraction milestones.
+code was copied into DeckSplit during M0/M1; M4 adapts PartyDeck's launch-command contract and
+copies its KWin split-screen scripts with attribution recorded below.
 
 ## Rune
 
@@ -36,6 +36,25 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+
+### PartyDeck runtime extraction (M4)
+
+Source: PartyDeck `v0.8.7-f`, commit `f5168d47f6254d04127fbbcc4d5fd385e44bf24b` (MIT).
+
+- `crates/decksplit-runtime/src/plan.rs` adapts the Gamescope/Bubblewrap command construction,
+  environment and `/dev/input`/hidraw device-masking contract from `ref/partydeck/src/launch.rs`
+  (`launch_cmds`, `host_bwrap`, `js_siblings`), modified into a pure plan, validation, supervision
+  and harmless test CLI. Windows/Proton/UMU, Goldberg, Steam-runtime wrappers, general handler UI
+  and game overlays were intentionally not copied.
+- `crates/decksplit-runtime/assets/splitscreen_kwin.js` and
+  `splitscreen_kwin_vertical.js` are copied verbatim from `ref/partydeck/res/` and embedded with
+  `include_str!`. See `assets/PROVENANCE.md`.
+- `crates/decksplit-runtime/src/kwin.rs` preserves the KWin DBus script start/stop command shape
+  and the Gaming Mode `kwin_wayland` wrapper plan; DeckSplit's process supervision and sanitized
+  logging are new code.
+
+No `ref/` files are read or required at runtime.
 
 ## PartyDeck
 

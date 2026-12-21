@@ -484,3 +484,120 @@ hardware validation remains pending.
 - **Next smallest task:** stop for user review of M3. Before or alongside M4 runtime work, run the
   pending physical Steam Deck controller validation (built-in + external controller discover/
   assign, restart/reorder restore, capture with release and no input leakage).
+
+## M4 — 2026-12-21 / runtime extraction and harmless isolation (partial: host-verified)
+
+- **Status:** partial / host-verified. Extracted runtime contract, supervision, CLI and harmless
+  direct-bwrap two-slot isolation are implemented and tested on the host. Real Gamescope nested
+  display/panel validation, KWin DBus script integration, Desktop/Gaming Mode focus/return flow and
+  physical Steam Deck/controller isolation remain pending because `gamescope` is absent and no
+  physical Deck/controllers were available. No Minecraft/Java launch was added (M5).
+- **Implemented:** Added Rune-independent `crates/decksplit-runtime` crate (no `ref/` runtime
+  dependency) extracting PartyDeck `v0.8.7-f` launch contract with attribution:
+  - `src/plan.rs`, `src/validate.rs`, `src/error.rs`: pure planner for Gamescope `-W/-H`,
+    `--backend=sdl`, `--display-index`, KBM flags, Bubblewrap `--die-with-parent`,
+    `--dev-bind / /`, `--tmpfs /tmp`, `--tmpfs /dev/input`, per-slot assigned evdev/js sibling binds,
+    masked hidraw `/dev/null` binds and SDL environment (`SDL_VIDEODRIVER=wayland`,
+    `SDL_JOYSTICK_HIDAPI=0`, `ENABLE_GAMESCOPE_WSI=1`, plus panel slot env); excludes
+    Proton/UMU/Goldberg/Steam-runtime wrappers/overlays. Geometry and panel rectangles come from
+    `decksplit-core` (`compute_layout`); includes `PadFilter` (default `NoSteamInput`), explicit
+    `DisplayBackend::Gamescope` and `DisplayBackend::DirectBwrap` host-test mode, AppImage bwrap
+    preference, pre-spawn validation for missing dependencies/executables/cwd/stale device paths
+    and sanitized summaries (env keys only, never paths/values).
+  - `assets/splitscreen_kwin.js` and `assets/splitscreen_kwin_vertical.js`: copied verbatim from
+    PartyDeck `res/` with `assets/PROVENANCE.md` and `THIRD_PARTY_NOTICES.md`; `src/kwin.rs`
+    embeds them and plans KWin DBus script start/stop and Gaming Mode `kwin_wayland` wrapper
+    commands without executing them during host tests.
+  - `src/process.rs` + `src/supervisor.rs`: owned process groups (`process_group(0)`), SIGTERM,
+    grace wait, SIGKILL only the owned group after timeout, reverse-order slot cleanup, bounded
+    reaping, per-slot failed-slot reporting/log files and sanitized session manifests. Observed
+    `bwrap --die-with-parent` alone is insufficient for stubborn descendants (bwrap exits on
+    SIGTERM while inner child survives); supervision catches lingering group ownership and
+    force-kills after timeout. Stop timings are configurable (`grace_ms`/`kill_ms`).
+  - `src/bin/decksplit-runtime-cli.rs` with `src/cli/{mod,options,request}.rs`: checkable CLI
+    (`--screen WxH`, `--layout`, `--slots`, `--display gamescope|direct`, `--program`,
+    `--program-arg`, `--device SLOT:CLASS:HOST[:SANDBOX]`, `--mask-hidraw`, `--duration-ms`,
+    `--spawn-delay-ms`, `--grace-ms`, `--kill-ms`, `--wait-ms`, `--cancel-after-ms`, `--out`,
+    `--enable-kwin`, `--dry-run`). Explicit `--program` receives only `--program-arg` values;
+    default sibling `decksplit-slot-probe` receives generated panel/report arguments.
+  - `src/bin/decksplit-slot-probe.rs`: harmless probe writing `slot-N-report.json` with configured
+    panel rectangle, actual display dimensions via `xdpyinfo` when available, visible `/dev/input`
+    and `/dev/hidraw*` node evidence, readability/errors and decoded synthetic evdev button
+    signals.
+  - `scripts/runtime_smoke.py`: reproducible local smoke/evidence script for two direct-bwrap slots,
+    graceful cancellation and forced cleanup of a stubborn descendant.
+  - Source modules split to stay under 500 lines (`plan.rs` 447, `supervisor.rs` 343,
+    `process.rs` 237, `cli/options.rs` 249, `cli/mod.rs` 200, `validate.rs` 127, `error.rs` 71,
+    `kwin.rs` 189, `cli/request.rs` 109, probe 398).
+  - Runtime app integration remains deferred: `decksplit-app` Play is still clearly labeled fixture
+    simulation; no Rune process spawn or game launch exists yet.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo test --workspace --locked` → **93 passed**: app 7, core 17 unit + 5 `matching` + 20
+    `state`, platform 6 unit + 5 `replay`, prism 16, runtime **17** (3 `process` unit tests;
+    7 `tests/plan_contract.rs` PartyDeck command/env/device contract, geometry/KBM, direct-bwrap/
+    pad filter, validation errors, sanitized summary, AppImage bwrap selection, KWin/Gaming Mode
+    plans; 2 `tests/isolation.rs` direct-bwrap two-slot probe isolation and CLI two-slot/
+    cancellation; 5 `tests/supervision.rs` failed slot isolation, timeout SIGTERM/reap, forced
+    stubborn-descendant kill, unrelated-process safety, pre-spawn missing bwrap/stale device
+    failure).
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo build -p decksplit-app --locked`, `cargo build -p decksplit-runtime --locked`,
+    `cargo build --release --locked` → debug app/runtime and release builds succeeded.
+  - `python3 scripts/runtime_smoke.py` → **PASS**: two direct-bwrap isolated probe slots, graceful
+    cancellation, forced cleanup after grace timeout (stubborn descendant reaped);
+    output `DeckSplit M4 local runtime smoke checks passed (direct-bwrap; gamescope/KWin pending)`.
+  - `./target/debug/decksplit-runtime-cli --display gamescope --out target/tmp/m4-missing-gamescope`
+    → exit code 2, `decksplit-runtime-cli: missing runtime dependency: gamescope`; output directory
+    not created/allowed to mutate.
+  - Headless regression preserved: `python3 scripts/headless/scenes.py` → **126/126 artifacts**;
+    `python3 scripts/headless/run.py` → **83/83 scripted checks passed**.
+  - Fixture/ref integrity: `fixtures/prism-root` digest
+    `7c3db13a5f2d7f259526b3abaaf2e912d6c7f295e6de7a822d65275e08374cf4` and `fixtures/controllers`
+    digest `6de17d0d23a6af2adf646098abe3ba77c5bf0d064149e2fd00441fe024c6e241` unchanged; `ref/`
+    untouched.
+- **Runtime isolation evidence (generated, gitignored under `artifacts/m4/final/`):**
+  `runtime/manifest.json`, `runtime/slot-0-report.json`, `runtime/slot-1-report.json`,
+  `runtime-isolation.json`, `runtime-cancel/manifest.json`, `runtime-forced/manifest.json` and
+  per-slot/session logs. Local probe observed:
+  - configured panels `slot-0 = 1280x400 at (0,0)` and `slot-1 = 1280x400 at (0,400)` in a
+    `1280x800` top-bottom layout; actual host display reported via `xdpyinfo` as `4920x1920`
+    (`DISPLAY=:0`) in explicit direct-bwrap mode (not nested Gamescope);
+  - slot 0 sees only `/dev/input/event41` with decoded `button:South:pressed`; slot 1 sees only
+    `/dev/input/event42` with decoded `button:East:pressed`; unassigned synthetic event node absent
+    and `/dev/input/hidraw9` masked unreadable (`permission-denied`);
+  - cancellation manifest `cancelled=true`, both slots `stopped_by_request=true` and no errors
+    (exit by SIGTERM); forced manifest `timed_out=true`, both slots `forced=true`, and the stubborn
+    descendant did not survive.
+- **Actual hardware tests (or pending):** not performed for M4 hardware scope. Pending validation:
+  real `gamescope` nested displays with configured panel geometry and `--backend=sdl`/
+  `--display-index`; KWin DBus script loading and Desktop Mode split focus/return; Gaming Mode
+  wrapper/shortcut focus and return; two real isolated controllers (Steam Deck built-in + external)
+  seeing only assigned controller/hidraw masking with no input leak; real graceful/forced cleanup
+  under Gamescope and no global permission/udev/system changes. No Minecraft/Java process was
+  launched; no device grabs or global config/system changes were added.
+- **Decisions/deviations:** Chose an explicit `DisplayBackend::DirectBwrap` host-test mode (no
+  nested display; configured panel dimensions are metadata passed to the probe) because
+  `gamescope` is absent, so real Gamescope panel validation is not claimed. Kept exact PartyDeck
+  Gamescope/Bubblewrap argument/env/device-mask contract and KWin scripts verbatim; excluded
+  Windows/Proton/UMU/Goldberg/Steam-runtime overlays. Supervised owned process groups rather than
+  relying on `bwrap --die-with-parent`, since observed bwrap exits on SIGTERM while inner children
+  can survive; timeout force-kills only owned groups and reaps bounded. Sanitized logs/manifests
+  expose env keys only and never paths/values. KWin DBus/Gaming Mode commands are plan-only on the
+  host and intentionally not executed.
+- **Known flaws / limitations:** No real Gamescope nested-display panel-size verification; no KWin
+  DBus/Gaming Mode focus/return execution; no physical Deck/controller hardware validation; runtime
+  is not yet wired into the Rune app Play flow (M5 game launch still pending); `--display direct`
+  is local test-only and not a substitute for the Gamescope production path. Bubblewrap mounts
+  `--tmpfs /tmp`, so temporary paths used inside a slot must live outside `/tmp` (tests/smoke use
+  `target/tmp`/`CARGO_TARGET_TMPDIR`). Upstream `ref/rune` workspace `hello` remains
+  environment-blocked as recorded in M0.
+- **Confirmation:** No Minecraft/Java launch, no `ref/` changes, no fixture mutations
+  (digests verified), no device grabs, no permission changes, no system/global configuration changes
+  and no global key injection. Runtime CLI only launches harmless probes or explicit test
+  programs inside Bubblewrap; evidence is written only under requested/gitignored output paths.
+  PartyDeck runtime/KWin provenance preserved in `THIRD_PARTY_NOTICES.md` and
+  `crates/decksplit-runtime/assets/PROVENANCE.md`.
+- **Next smallest task:** host-complete user review of M4; then run pending Gamescope/KWin and
+  Steam Deck/controller hardware validation when hardware is available, and proceed to M5 legacy
+  Prism backend bridge/first real Minecraft session only after the M4 exit gate is accepted.
