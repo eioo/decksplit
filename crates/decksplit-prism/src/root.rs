@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 pub const ROOT_ENV: &str = "DECKSPLIT_ROOT";
 pub const DEFAULT_ROOT_DIR: &str = "partydeck-minecraft";
 const PRISM_DIR: &str = "PrismLauncher";
-const PRISM_EXECUTABLES: [&str; 2] = ["PrismLauncher", "prismlauncher"];
+pub(crate) const PRISM_EXECUTABLES: [&str; 2] = ["PrismLauncher", "prismlauncher"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RootConfig {

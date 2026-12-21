@@ -23,5 +23,5 @@ pub use model::{
     ControllerInterface, ControllerSnapshot, DeviceClass, IdentityEvidence, PlatformController,
     PlatformIssue,
 };
-pub use sha256::{HASH_DOMAIN, sha256_hex};
+pub use sha256::{HASH_DOMAIN, Sha256, sha256_hex};
 pub use sysfs::{scan_host, scan_sysfs};

@@ -62,33 +62,107 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     state[7] = state[7].wrapping_add(h);
 }
 
+/// Incremental SHA-256 hasher for streaming large files and controller fingerprints.
+pub struct Sha256 {
+    state: [u32; 8],
+    buffer: [u8; 64],
+    buffered: usize,
+    length: u64,
+}
+
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Sha256 {
+    pub fn new() -> Self {
+        Self {
+            state: H0,
+            buffer: [0u8; 64],
+            buffered: 0,
+            length: 0,
+        }
+    }
+
+    pub fn update(&mut self, mut input: &[u8]) {
+        self.length = self.length.wrapping_add(input.len() as u64);
+        if self.buffered > 0 {
+            let take = (64 - self.buffered).min(input.len());
+            self.buffer[self.buffered..self.buffered + take].copy_from_slice(&input[..take]);
+            self.buffered += take;
+            input = &input[take..];
+            if self.buffered == 64 {
+                let block = self.buffer;
+                compress(&mut self.state, &block);
+                self.buffered = 0;
+            }
+        }
+        let (blocks, remainder) = input.as_chunks::<64>();
+        for block in blocks {
+            compress(&mut self.state, block);
+        }
+        if !remainder.is_empty() {
+            self.buffer[..remainder.len()].copy_from_slice(remainder);
+            self.buffered = remainder.len();
+        }
+    }
+
+    pub fn finalize(mut self) -> [u8; 32] {
+        let bit_len = self.length.wrapping_mul(8);
+        self.buffer[self.buffered] = 0x80;
+        self.buffered += 1;
+        if self.buffered > 56 {
+            self.buffer[self.buffered..].fill(0);
+            let block = self.buffer;
+            compress(&mut self.state, &block);
+            self.buffered = 0;
+        }
+        self.buffer[self.buffered..56].fill(0);
+        self.buffer[56..].copy_from_slice(&bit_len.to_be_bytes());
+        compress(&mut self.state, &self.buffer);
+        let mut out = [0u8; 32];
+        for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(self.state) {
+            *chunk = word.to_be_bytes();
+        }
+        out
+    }
+
+    pub fn finalize_hex(self) -> String {
+        let mut out = String::with_capacity(64);
+        for byte in self.finalize() {
+            use std::fmt::Write;
+            let _ = write!(out, "{byte:02x}");
+        }
+        out
+    }
+}
+
 /// Lowercase hexadecimal SHA-256 digest.
 pub fn sha256_hex(input: &[u8]) -> String {
-    let mut state = H0;
-    let (blocks, remainder) = input.as_chunks::<64>();
-    for block in blocks {
-        compress(&mut state, block);
-    }
-    let mut block = [0u8; 64];
-    block[..remainder.len()].copy_from_slice(remainder);
-    block[remainder.len()] = 0x80;
-    if remainder.len() >= 56 {
-        compress(&mut state, &block);
-        block = [0u8; 64];
-    }
-    let bit_len = (input.len() as u64).wrapping_mul(8);
-    block[56..].copy_from_slice(&bit_len.to_be_bytes());
-    compress(&mut state, &block);
-    let mut out = String::with_capacity(64);
-    for word in state {
-        out.push_str(&format!("{word:08x}"));
-    }
-    out
+    let mut hasher = Sha256::new();
+    hasher.update(input);
+    hasher.finalize_hex()
 }
 
 #[cfg(test)]
 mod tests {
     use super::sha256_hex;
+
+    #[test]
+    fn streaming_sha256_matches_single_shot_across_chunk_boundaries() {
+        use super::Sha256;
+        let input: Vec<u8> = (0..4096).map(|value| (value % 251) as u8).collect();
+        let expected = super::sha256_hex(&input);
+        for chunk in [1usize, 3, 55, 56, 63, 64, 65, 127, 512] {
+            let mut hasher = Sha256::new();
+            for piece in input.chunks(chunk) {
+                hasher.update(piece);
+            }
+            assert_eq!(hasher.finalize_hex(), expected, "chunk size {chunk}");
+        }
+    }
 
     #[test]
     fn sha256_matches_known_vectors() {
