@@ -3,9 +3,12 @@
 use std::path::PathBuf;
 
 use decksplit_core::geometry::LayoutChoice;
+use decksplit_prism::InstallPhase;
 
+use crate::catalog::CatalogStatus;
+use crate::catalog_install::PrismInstallState;
 use crate::model::State;
-use crate::scenes::synthetic_catalog_ready;
+use crate::scenes::{synthetic_catalog_ready, synthetic_catalog_unavailable};
 use crate::session_runtime::{LiveSessionPhase, LiveSessionStage, LiveSlotStatus, LiveSlotUi};
 
 fn synthetic_live_session(stage: LiveSessionStage, slot_statuses: [LiveSlotStatus; 2]) -> State {
@@ -80,4 +83,27 @@ pub fn scene_live_failed(s: &mut State) {
         [LiveSlotStatus::Preparing, LiveSlotStatus::Preparing],
     );
     s.live_session.warnings.clear();
+}
+
+pub fn scene_catalog_installing(s: &mut State) {
+    *s = synthetic_catalog_unavailable(CatalogStatus::Installing);
+    s.catalog.install.state = PrismInstallState::Installing {
+        phase: InstallPhase::Downloading {
+            release: "12.0.0".into(),
+            asset: "PrismLauncher-Linux-Qt6-Portable-12.0.0.tar.gz".into(),
+            downloaded: 26_000_000,
+            total: Some(54_091_075),
+        },
+    };
+    s.log("Synthetic Prism install progress preview — no network or file access");
+}
+
+pub fn scene_catalog_install_failed(s: &mut State) {
+    let message = "GitHub download failed: network unavailable".to_string();
+    *s = synthetic_catalog_unavailable(CatalogStatus::InstallFailed(message.clone()));
+    s.catalog.install.state = PrismInstallState::Failed {
+        message: message.clone(),
+    };
+    s.catalog.install.auto_attempted = true;
+    s.log("Synthetic Prism install failure preview — Retry available; no file or network access");
 }

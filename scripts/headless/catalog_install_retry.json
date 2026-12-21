@@ -1,0 +1,27 @@
+{
+  "events": [
+    {
+      "type": "tap",
+      "key": "pack.install_prism",
+      "hold": 0.05,
+      "t": 0.1
+    },
+    {
+      "type": "tap",
+      "key": "settings",
+      "hold": 0.05,
+      "t": 0.5
+    },
+    {
+      "type": "tap",
+      "key": "dialog.settings_menu.logs",
+      "hold": 0.05,
+      "t": 0.8
+    },
+    {
+      "t": 1.2,
+      "type": "mark",
+      "name": "end"
+    }
+  ]
+}

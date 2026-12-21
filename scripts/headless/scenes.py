@@ -53,6 +53,8 @@ SCENES = [
     "catalog-missing-root",
     "catalog-missing-prism",
     "catalog-missing-instances",
+    "catalog-installing",
+    "catalog-install-failed",
     "catalog-stale",
     "catalog-invalid",
     "catalog-prefs-error",

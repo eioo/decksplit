@@ -187,10 +187,25 @@ fn catalog_settings_card(s: &State, ui: &Ui) -> El {
                 .wrap(),
         );
     }
+    if let Some(progress) = catalog.install_progress_label() {
+        card = card.child(
+            text(progress)
+                .key("settings-catalog-install-progress")
+                .font(CAPTION)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
+        );
+    }
+    let mut buttons = row().w_full().gap(8.0);
+    if let Some(label) = catalog.install_action_label() {
+        buttons = buttons.child(
+            secondary_button("dialog.settings.install_prism", label, ui)
+                .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
+        );
+    }
     card.child(
-        row()
-            .w_full()
-            .gap(8.0)
+        buttons
             .child(
                 secondary_button("dialog.settings.refresh", "Refresh catalog", ui)
                     .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),

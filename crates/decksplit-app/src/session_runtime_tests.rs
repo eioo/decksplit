@@ -57,6 +57,7 @@ fn live_state_with_devices(dir: &Path) -> State {
             screen_width: 1280,
             screen_height: 800,
         },
+        false,
     );
     state.catalog.status = crate::catalog::CatalogStatus::Ready;
     state.lobby.packs = vec![BasePack {

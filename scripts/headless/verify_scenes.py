@@ -332,6 +332,27 @@ def verify(name: str, tree: Tree) -> None:
         check(tree.has_text_containing("Prism catalog is scanning"), "loading blocker missing")
         check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled while loading")
         check(tree.has_text("Scanning read-only Prism catalog…"), "loading status summary missing")
+    elif name == "catalog_installing_progress":
+        check(tree.dialog_keys() == [], "installing scene should show the lobby")
+        summary = element(tree, "catalog-summary").get("text", "")
+        check(summary.startswith("Installing latest Prism Launcher from GitHub"), "installing summary missing")
+        progress = element(tree, "catalog-install-progress").get("text", "")
+        check("Downloading Prism Launcher 12.0.0" in progress and "MiB" in progress, "download progress detail missing")
+        check(tree.has_key("pack.refresh") and not tree.has_key("pack.install_prism"), "refresh should remain while install action is hidden during install")
+        check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled during Prism install")
+        check(tree.has_text_containing("Installing Prism Launcher"), "missing install blocker should name install state")
+    elif name == "catalog_install_failed_retry":
+        summary = element(tree, "catalog-summary").get("text", "")
+        check(summary.startswith("Prism install failed:"), "install failure summary missing")
+        check("GitHub download failed: network unavailable" in summary, "install failure reason missing")
+        retry = element(tree, "pack.install_prism")
+        check(retry.get("role") == "button" and "Retry install" in retry.get("label", ""), "Retry install action missing")
+        if tree.dialog_keys() == ["logs-dialog"]:
+            check(tree.has_text_containing("Prism Launcher installation is simulated in this preview scene; no network or file access"), "synthetic retry action should be logged without network or files")
+        else:
+            check(tree.dialog_keys() == [], "retry preview should stay in lobby")
+            check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled after install failure")
+            check(tree.has_text_containing("Prism Launcher install failed"), "missing install failure blocker")
     elif name == "catalog_stale_details":
         check(tree.dialog_keys() == ["issues-dialog"], "details should open for stale catalog")
         check(tree.has_text_containing("Saved last pack ID \"old-removed-pack\" was not found"), "stale last-pack warning missing")

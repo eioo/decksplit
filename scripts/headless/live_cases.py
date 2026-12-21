@@ -138,6 +138,7 @@ def verify_live(
         check(tree.has_text_containing(f"Prism root not found at {root}"), "missing root blocker should name the root")
         check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play should be disabled for missing root")
         check(str(root) in element(tree, "issues-catalog-root").get("text", ""), "issues should include missing root path")
+        check(not tree.has_key("pack.install_prism"), "--no-prism-install should hide the Install Prism action")
     elif case == "live_settings_controllers":
         check(tree.dialog_keys() == ["settings-dialog"], "Settings should open from the menu")
         summary = element(tree, "settings-controllers-summary").get("text", "")
@@ -346,6 +347,7 @@ def run_live_cases(binary: Path, out_dir: Path):
                 str(controller_fixture),
                 "--runtime-display",
                 "direct",
+                "--no-prism-install",
                 "--size",
                 size,
                 "--scale",

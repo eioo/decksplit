@@ -12,6 +12,8 @@ use decksplit_prism::{
 };
 use rune::{Image, ImageCache, Latest};
 
+use crate::catalog_install::{PrismInstallState, PrismInstallUi};
+
 pub(crate) use crate::catalog_runtime::{poll_catalog, setup_catalog};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub enum CatalogStatus {
     MissingRoot,
     MissingPrism,
     MissingInstances,
+    Installing,
+    InstallFailed(String),
     Error(String),
 }
 
@@ -73,6 +77,7 @@ pub struct CatalogUi {
     pub scan_started: bool,
     pub latest: Latest<CatalogMessage>,
     pub image_cache: Option<ImageCache>,
+    pub install: PrismInstallUi,
 }
 
 impl CatalogUi {
@@ -100,6 +105,7 @@ impl CatalogUi {
             scan_started: false,
             latest: Latest::default(),
             image_cache: None,
+            install: PrismInstallUi::default(),
         }
     }
 
@@ -141,6 +147,8 @@ impl CatalogUi {
             CatalogStatus::MissingRoot => "Prism root not found".into(),
             CatalogStatus::MissingPrism => "PrismLauncher folder not found".into(),
             CatalogStatus::MissingInstances => "Prism instances folder not found".into(),
+            CatalogStatus::Installing => "Installing Prism Launcher".into(),
+            CatalogStatus::InstallFailed(_) => "Prism install failed".into(),
             CatalogStatus::Error(_) => "Prism catalog unavailable".into(),
         }
     }
@@ -155,7 +163,35 @@ impl CatalogUi {
             CatalogStatus::MissingInstances => {
                 format!("Expected: {}", self.instances_dir.display())
             }
+            CatalogStatus::Installing => self
+                .install
+                .progress_label()
+                .unwrap_or_else(|| "Preparing latest Prism Launcher install…".into()),
+            CatalogStatus::InstallFailed(reason) => reason.clone(),
             CatalogStatus::Error(reason) => reason.clone(),
+        }
+    }
+
+    pub fn install_progress_label(&self) -> Option<String> {
+        self.install.progress_label()
+    }
+
+    /// Label for the manual install/retry action offered when Prism is missing or a previous
+    /// automatic attempt failed. Hidden when automatic install is disabled (`--no-prism-install`).
+    pub fn install_action_label(&self) -> Option<&'static str> {
+        if !self.live_ui() || !self.install.enabled || self.install.is_installing() {
+            return None;
+        }
+        match &self.status {
+            CatalogStatus::MissingRoot | CatalogStatus::MissingPrism => Some("Install Prism"),
+            CatalogStatus::InstallFailed(_) => Some("Retry install"),
+            CatalogStatus::Ready | CatalogStatus::MissingInstances
+                if self.prism_exe.is_none()
+                    && matches!(self.install.state, PrismInstallState::Idle) =>
+            {
+                Some("Install Prism")
+            }
+            _ => None,
         }
     }
 
@@ -177,6 +213,10 @@ impl CatalogUi {
                     "Instances folder not found: {}",
                     self.instances_dir.display()
                 )
+            }
+            CatalogStatus::Installing => "Installing latest Prism Launcher from GitHub…".into(),
+            CatalogStatus::InstallFailed(reason) => {
+                format!("Prism install failed: {reason}")
             }
             CatalogStatus::Error(reason) => format!("Scan failed: {reason}"),
             CatalogStatus::Ready => {
@@ -213,7 +253,9 @@ impl CatalogUi {
             CatalogStatus::Loading
             | CatalogStatus::MissingRoot
             | CatalogStatus::MissingPrism
-            | CatalogStatus::MissingInstances => self.status_summary(pack_count),
+            | CatalogStatus::MissingInstances
+            | CatalogStatus::Installing
+            | CatalogStatus::InstallFailed(_) => self.status_summary(pack_count),
             CatalogStatus::Error(_) => format!(
                 "{} · {}",
                 self.status_title(),
@@ -225,7 +267,9 @@ impl CatalogUi {
 
     pub fn tone(&self) -> CatalogTone {
         match &self.status {
-            CatalogStatus::Fixture | CatalogStatus::Loading => CatalogTone::Neutral,
+            CatalogStatus::Fixture | CatalogStatus::Loading | CatalogStatus::Installing => {
+                CatalogTone::Neutral
+            }
             CatalogStatus::Ready => {
                 if self.refreshing || self.stale_note.is_some() || !self.issues.is_empty() {
                     CatalogTone::Warning
@@ -236,6 +280,7 @@ impl CatalogUi {
             CatalogStatus::MissingRoot
             | CatalogStatus::MissingPrism
             | CatalogStatus::MissingInstances
+            | CatalogStatus::InstallFailed(_)
             | CatalogStatus::Error(_) => CatalogTone::Error,
         }
     }
@@ -277,6 +322,14 @@ impl CatalogUi {
             CatalogStatus::Loading => {
                 Some("Prism catalog is scanning. Wait for Refresh to finish.".into())
             }
+            CatalogStatus::Installing => Some(
+                "Prism Launcher is being installed from GitHub. Wait for extraction and rescan."
+                    .into(),
+            ),
+            CatalogStatus::InstallFailed(reason) => Some(format!(
+                "Prism Launcher install failed: {reason}. Retry install or place portable Prism under {}.",
+                self.prism_dir.display()
+            )),
             CatalogStatus::Error(reason) => Some(format!("Prism catalog scan failed: {reason}")),
             CatalogStatus::Ready if self.stale_note.is_some() && self.issues.is_empty() => None,
             _ => None,

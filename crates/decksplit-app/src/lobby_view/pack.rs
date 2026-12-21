@@ -120,6 +120,16 @@ fn catalog_status_row(s: &State, ui: &Ui) -> El {
                 .wrap(),
         );
     }
+    if let Some(progress) = catalog.install_progress_label() {
+        details = details.child(
+            text(progress)
+                .key("catalog-install-progress")
+                .font(CAPTION)
+                .color(ui.p.text_secondary)
+                .w_full()
+                .wrap(),
+        );
+    }
     let label = format!(
         "Prism catalog status: {summary}; root {}; preferences {}",
         catalog.root.display(),
@@ -144,11 +154,21 @@ fn catalog_status_row(s: &State, ui: &Ui) -> El {
                 .child(icon(icon_def, 18.0, color)),
         )
         .child(details)
-        .child(
-            action_button("pack.refresh", "Refresh", Some(&icons::REFRESH), ui)
-                .h(if ui.comfortable() { 40.0 } else { 36.0 })
-                .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
-        )
+        .child({
+            let mut actions = row().gap(8.0).shrink();
+            if let Some(label) = catalog.install_action_label() {
+                actions = actions.child(
+                    action_button("pack.install_prism", label, Some(&icons::REFRESH), ui)
+                        .h(if ui.comfortable() { 40.0 } else { 36.0 })
+                        .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
+                );
+            }
+            actions.child(
+                action_button("pack.refresh", "Refresh", Some(&icons::REFRESH), ui)
+                    .h(if ui.comfortable() { 40.0 } else { 36.0 })
+                    .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
+            )
+        })
 }
 
 pub fn pack_strip(s: &State, ui: &Ui) -> El {

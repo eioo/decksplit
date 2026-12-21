@@ -404,7 +404,7 @@ pub(crate) fn synthetic_catalog_ready(include_duplicate: bool) -> State {
     s
 }
 
-fn synthetic_catalog_unavailable(status: CatalogStatus) -> State {
+pub(crate) fn synthetic_catalog_unavailable(status: CatalogStatus) -> State {
     let mut s = State {
         catalog: CatalogUi::synthetic(
             "/home/deck/partydeck-minecraft",

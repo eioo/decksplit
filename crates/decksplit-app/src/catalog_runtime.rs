@@ -13,7 +13,8 @@ use crate::model::State;
 pub fn setup_catalog(s: &mut State, waker: Waker) {
     if s.catalog.mode == CatalogMode::Live {
         s.catalog.latest.set_waker(waker.clone());
-        s.catalog.image_cache = Some(ImageCache::new(waker));
+        s.catalog.image_cache = Some(ImageCache::new(waker.clone()));
+        crate::catalog_install::setup_prism_install(s, waker);
     }
 }
 
@@ -102,7 +103,7 @@ impl State {
         let generation = self.catalog.generation;
         self.catalog.scan_started = true;
         self.catalog.refreshing = true;
-        if self.lobby.packs.is_empty() {
+        if self.lobby.packs.is_empty() && !self.catalog.install.is_installing() {
             self.catalog.status = CatalogStatus::Loading;
         }
         let root = self.catalog.root.clone();
@@ -120,6 +121,7 @@ impl State {
 
     fn apply_catalog_scan(&mut self, scan: CatalogScan) {
         let previous_selected = self.lobby.selected_pack.clone();
+        let install_needed = scan.prism_exe.is_none();
         self.catalog.issues = scan.issues;
         self.catalog.generated_skipped = scan.generated_skipped;
         self.catalog.invalid_skipped = scan.invalid_skipped;
@@ -155,6 +157,11 @@ impl State {
             };
             self.catalog.status = status;
             self.log(message);
+            if self.catalog.install.is_installing() {
+                self.catalog.status = CatalogStatus::Installing;
+            } else {
+                self.maybe_auto_install_prism(install_needed);
+            }
             return;
         }
 
@@ -236,6 +243,11 @@ impl State {
             self.catalog.issues.len()
         );
         self.log(summary);
+        if self.catalog.install.is_installing() {
+            self.catalog.status = CatalogStatus::Installing;
+        } else {
+            self.maybe_auto_install_prism(install_needed);
+        }
     }
 
     pub(crate) fn apply_pack_preference(&mut self, pack_id: &str) {

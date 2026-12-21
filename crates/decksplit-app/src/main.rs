@@ -5,6 +5,7 @@
 mod actions;
 mod catalog;
 mod catalog_actions;
+mod catalog_install;
 mod catalog_runtime;
 mod controller_runtime;
 mod controller_worker;
@@ -39,7 +40,10 @@ use scenes::{
     scene_player_details, scene_player_swap, scene_running, scene_settings, scene_swap_confirm,
     scene_swapped, scene_three_players, scene_warning,
 };
-use scenes_live::{scene_live_failed, scene_live_preparing, scene_live_running};
+use scenes_live::{
+    scene_catalog_install_failed, scene_catalog_installing, scene_live_failed,
+    scene_live_preparing, scene_live_running,
+};
 use session_runtime::SessionLaunchConfig;
 
 fn resolve_launch_root() -> (PathBuf, String) {
@@ -77,6 +81,17 @@ fn resolve_launch_root() -> (PathBuf, String) {
         "default ~/partydeck-minecraft".to_string()
     };
     (resolved.root, source)
+}
+
+fn resolve_prism_install_enabled() -> bool {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if args.iter().any(|arg| arg == "--no-prism-install") {
+        return false;
+    }
+    !matches!(
+        std::env::var_os("DECKSPLIT_NO_PRISM_INSTALL"),
+        Some(value) if !value.is_empty() && value != "0"
+    )
 }
 
 fn resolve_controller_source() -> ControllerSource {
@@ -179,6 +194,7 @@ fn main() {
     let (root, source) = resolve_launch_root();
     let controller_source = resolve_controller_source();
     let session_launch = resolve_session_launch_config();
+    let prism_install_enabled = resolve_prism_install_enabled();
     let spec = AppSpec::<State> {
         scenes: &[
             ("default", scene_default),
@@ -214,6 +230,8 @@ fn main() {
             ("catalog-missing-root", scene_catalog_missing_root),
             ("catalog-missing-prism", scene_catalog_missing_prism),
             ("catalog-missing-instances", scene_catalog_missing_instances),
+            ("catalog-installing", scene_catalog_installing),
+            ("catalog-install-failed", scene_catalog_install_failed),
             ("catalog-stale", scene_catalog_stale),
             ("catalog-invalid", scene_catalog_invalid),
             ("catalog-prefs-error", scene_catalog_prefs_error),
@@ -240,7 +258,15 @@ fn main() {
             view::view,
         )
     };
-    let app = spec.with_init(move || State::live(root, source, controller_source, session_launch));
+    let app = spec.with_init(move || {
+        State::live(
+            root,
+            source,
+            controller_source,
+            session_launch,
+            prism_install_enabled,
+        )
+    });
     let ready_handle = app.handle();
     app.on_ready(move |_| {
         let handle = ready_handle.clone();

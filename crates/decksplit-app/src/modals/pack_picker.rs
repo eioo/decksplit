@@ -75,6 +75,19 @@ fn catalog_panel(s: &State, ui: &Ui) -> El {
                 .wrap(),
         );
     }
+    let mut actions = row().gap(8.0).shrink();
+    if let Some(label) = catalog.install_action_label() {
+        actions = actions.child(
+            secondary_button("dialog.pack_picker.install_prism", label, ui)
+                .h(38.0)
+                .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
+        );
+    }
+    actions = actions.child(
+        secondary_button("dialog.pack_picker.refresh", "Refresh", ui)
+            .h(38.0)
+            .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
+    );
     row()
         .key("dialog.pack_picker.catalog")
         .w_full()
@@ -86,11 +99,7 @@ fn catalog_panel(s: &State, ui: &Ui) -> El {
         .fill(ui.p.surface_raised)
         .border(1.0, ui.p.separator)
         .child(summary_col)
-        .child(
-            secondary_button("dialog.pack_picker.refresh", "Refresh", ui)
-                .h(38.0)
-                .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
-        )
+        .child(actions)
 }
 
 pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
@@ -216,6 +225,14 @@ pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
                 CatalogStatus::MissingInstances => format!(
                     "Prism instances folder not found at {}. Open Prism once, then Refresh.",
                     s.catalog.instances_dir.display()
+                ),
+                CatalogStatus::Installing => format!(
+                    "Installing Prism Launcher from GitHub… {}",
+                    s.catalog.status_detail()
+                ),
+                CatalogStatus::InstallFailed(reason) => format!(
+                    "Prism Launcher install failed: {reason}. Retry install or place portable Prism under {}.",
+                    s.catalog.prism_dir.display()
                 ),
                 CatalogStatus::Error(reason) => format!("Catalog scan failed: {reason}"),
                 CatalogStatus::Ready => "No base Prism instances found. Create or import a base instance in Prism Launcher, then Refresh. Generated player instances are not listed.".to_string(),

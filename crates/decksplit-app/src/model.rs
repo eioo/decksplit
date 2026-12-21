@@ -90,6 +90,7 @@ impl State {
         root_source: impl Into<String>,
         controller_source: ControllerSource,
         session_launch: SessionLaunchConfig,
+        prism_install_enabled: bool,
     ) -> Self {
         let mut state = Self {
             session_launch,
@@ -98,6 +99,7 @@ impl State {
         let root_source = root_source.into();
         let controller_label = controller_source.label();
         state.catalog = CatalogUi::live(root.clone(), root_source.clone());
+        state.catalog.install.enabled = prism_install_enabled;
         state.controllers = ControllersUi::with_source(controller_source);
         state.lobby.packs.clear();
         state.lobby.selected_pack = None;
@@ -243,7 +245,8 @@ pub fn poll(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
     let catalog = crate::catalog::poll_catalog(s, tx);
     let controllers = crate::controller_runtime::poll_controllers(s, seconds, tx);
     let session = crate::session_runtime::poll_session(s, seconds, tx);
-    focus || catalog || controllers || session
+    let install = crate::catalog_install::poll_prism_install(s, tx);
+    focus || catalog || controllers || session || install
 }
 
 /// One-time deterministic initial-focus rule for the main lobby/session.
