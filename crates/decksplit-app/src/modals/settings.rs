@@ -205,15 +205,10 @@ fn catalog_settings_card(s: &State, ui: &Ui) -> El {
         );
     }
     card.child(
-        buttons
-            .child(
-                secondary_button("dialog.settings.refresh", "Refresh catalog", ui)
-                    .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
-            )
-            .child(
-                secondary_button("dialog.settings.open_prism", "Open Prism", ui)
-                    .on_press(|s: &mut State, tx: &mut Tx| s.open_prism_action(tx)),
-            ),
+        buttons.child(
+            secondary_button("dialog.settings.open_prism", "Open Prism", ui)
+                .on_press(|s: &mut State, tx: &mut Tx| s.open_prism_action(tx)),
+        ),
     )
 }
 

@@ -44,7 +44,7 @@ A two-column responsive layout may work better on wide displays: pack/layout/ser
 
 ## Screen states
 
-**Setup/diagnostics:** missing Prism executable, missing Gamescope/Bubblewrap, no base instances; show correct location and actions Open Prism / Refresh / Repair / Show log. Explain required one-time preparation without claiming byte-level readiness when unknown. No forced system package installation.
+**Setup/diagnostics:** missing Prism executable, missing Gamescope/Bubblewrap, no base instances; show correct location and actions Open Prism / Install Prism / Repair / Show log (catalog auto-watches for changes). Explain required one-time preparation without claiming byte-level readiness when unknown. No forced system package installation.
 
 **Pack picker:** list base instance names with icon and version; search optional; duplicates display stable distinguishing ID; never infer identity from display name. Distinguish invalid pack from missing recommended controller mod. Generated player instances not listed as bases.
 

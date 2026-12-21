@@ -173,7 +173,13 @@ mods without it report absent and missing mods stays unknown. Managed paths are
 generation/root tokens, shows base packs only (excluding generated `decksplit-*` IDs and legacy
 v4 registered player IDs), ignores hidden/temp instance folders such as Prism's `.tmp` silently,
 accepts per-pack layout/server and global last-pack edits, and `Open Prism` launches only a
-detected portable executable.
+detected portable executable. A periodic metadata-only watch signature (750 ms poll via Rune
+keyed wake) covers root/Prism/instances folders, `instance.cfg`, `mmc-pack.json`, mod JAR metadata,
+icons, executable candidates and `decksplit-v4.json`; any change triggers an automatic rescan
+while scans/installs are not already running. Hidden temp folders are ignored and directory
+mtime/ctime alone never triggers rescans. The lobby catalog status section and visible Refresh
+buttons were removed; Install Prism/Retry remains in the pack strip, catalog details stay in the
+pack picker/Settings/readiness Details, and controller X still performs an optional manual rescan.
 
 When a live scan finds no usable portable executable, the app automatically starts one background
 Prism install unless `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` (any non-`0` value) is
@@ -191,8 +197,8 @@ set. The installer:
   `PrismLauncher`/`prismlauncher`, rejects symlinked/malformed managed roots/targets, and atomically
   renames a fresh install into `<root>/PrismLauncher`; an existing target without an executable is
   safely merged with skip-existing semantics so `instances/`, configs and overrides are preserved;
-- reports failures in the catalog status with a reason and a `Retry install` action (also `Install
-  Prism` in lobby/pack picker/Settings), and rescans on success.
+- reports failures with a reason and a `Retry install` action in the pack strip (also `Install
+  Prism` in the pack picker/Settings when applicable), and rescans on success.
 
 Fixture/synthetic modes never touch the network; synthetic `catalog-installing` and
 `catalog-install-failed` scenes simulate progress/failure and the retry key only logs that no
@@ -453,29 +459,31 @@ passed**. Outputs go to `artifacts/m3/final/scripts/<case>-<size>.png`, `.json` 
 
 Coverage includes all M1.5/M2/M3 fixture and catalog interactions, 3 synthetic M5 live session
 previews (`live_preparing`, `live_running`, `live_failed`), and 4 post-M5 synthetic Prism install
-checks: `catalog_installing_progress` at 1280×800/800×600 (progress phase, Play disabled, Refresh
-kept, install action hidden during install) and `catalog_install_failed_retry` at 1280×800/800×600
-(failure reason, `Retry install` action, synthetic retry logs simulation with no network/file
-access, Play blocked). The 19 live `--root` cases run with `--realtime`, `--no-prism-install`,
+checks: `catalog_installing_progress` at 1280×800/800×600 (pack-strip progress phase, Play
+disabled, install action hidden during install) and `catalog_install_failed_retry` at 1280×800/800×600
+(failure reason in pack strip, `Retry install` action, synthetic retry logs simulation with no
+network/file access, Play blocked). The 19 live `--root` cases run with `--realtime`, `--no-prism-install`,
 temporary copies of `fixtures/prism-root` and temporary controller replay JSON (never repository
 fixtures; digests are checked unchanged before/after the whole suite) with preseeded native prefs
 containing only opaque hashed fingerprints and mode `0600`. They verify:
 
 - initial live scan ready with 4 base packs, 2 generated/legacy clones hidden, 1 invalid skipped;
-  `catalog-indicator` header, footer controller hints, two remembered connected players and
-  `decksplit-native.json` created at mode `0600` with no raw serials;
+  lobby catalog status section and Refresh button absent; `catalog-indicator` header, footer
+  controller hints, two remembered connected players and `decksplit-native.json` created at mode
+  `0600` with no raw serials;
 - picker lists exactly four base packs, hides generated/legacy/invalid instances, labels duplicate
-  stable IDs and `Controlify: unknown`, shows live root and Refresh;
+  stable IDs and `Controlify: unknown`, shows live root without a Refresh button;
 - switching saves outgoing per-pack layout/server, restores incoming prefs and persists global
-  `last_base_id`; in-session Refresh after externally adding an instance discovers 5 base packs;
+  `last_base_id`; the filesystem watcher automatically discovers an externally added instance and
+  reports 5 base packs without any Refresh tap;
 - Open Prism success logs the harmless executable launch; missing executable shows an alert error
   modal and spawns nothing;
-- invalid/future native prefs reported in status row and original bytes untouched; bindings stay
-  empty so Play is blocked by missing controller assignment, not the prefs error;
+- invalid/future native prefs reported in readiness Details/Settings and original bytes untouched;
+  bindings stay empty so Play is blocked by missing controller assignment, not the prefs error;
 - missing root is not created (with `--no-prism-install`), blocks Play, names the root in Issues and
   hides the `Install Prism` action;
 - Settings controllers card shows source, `2 connected · 2 remembered · 0 ignored virtual`, owners
-  and Rescan/Refresh actions;
+  and Rescan (no Refresh catalog button);
 - hotplug/reorder rewrites the temp replay to reversed event41/42, empty snapshot, then reversed
   again; logs record disconnect, re-match by opaque identity and reconnect, both players keeping
   remembered controllers across new event nodes;

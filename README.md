@@ -12,8 +12,9 @@ running. Fixture/synthetic Play remains a deterministic simulation.
 `PrismLauncher/` folder/executable is missing), the app checks the latest stable Prism Launcher
 GitHub release, downloads the x86-64 Linux Qt6 portable archive in a background worker, verifies the
 upstream asset size and `sha256:` digest when supplied, and extracts it safely into
-`<root>/PrismLauncher/`. Progress is shown in the catalog status; failures show a clear reason and a
-Retry install action, and success automatically rescans the catalog. Existing files under
+`<root>/PrismLauncher/`. Progress is shown in the pack strip (and catalog details in the picker and
+Settings); failures show a clear reason and a Retry install action in the pack strip, and success
+automatically rescans the catalog. Existing files under
 `PrismLauncher/` (for example `instances/`) are preserved when repairing missing runtime files; the
 installer rejects symlinked/unsafe targets and unsafe archive paths/symlinks and never overwrites an
 existing installation. `--no-prism-install` or `DECKSPLIT_NO_PRISM_INSTALL=1` disables automatic and
@@ -33,6 +34,12 @@ falls back automatically to direct Bubblewrap windows without KWin (with a logge
 explicit `--runtime-display gamescope` stays strict. The default managed root is now
 `<executable dir>/data`, and an existing `<executable dir>/partydeck-minecraft` root is renamed to
 `data` on startup when `data` does not exist, preserving all Prism/player/preference files.
+Live mode also watches catalog-relevant filesystem metadata (root/Prism/instances, instance configs
+and mods, icons, executable and legacy v4 state) and automatically rescans when something changes,
+without needing a separate Refresh button. The lobby catalog status section was removed; catalog
+details remain available in the pack picker, Settings and readiness Details, while Install
+Prism/Retry stays in the pack strip when needed. Controller X remains an optional manual rescan
+shortcut.
 
 Host verification uses temporary fixture roots, a fake Prism executable, a fake `java` process and
 explicit direct-bwrap slots; no real Minecraft/Java session was launched on this host. Real
@@ -57,7 +64,8 @@ changes or global key injection were added.
   non-destructive migration from legacy `<executable dir>/partydeck-minecraft`,
   portable Prism executable detection, `instance.cfg`/`mmc-pack.json` parsing, safe icon checks,
   exact mod-ID Controlify metadata detection (enabled top-level JARs: Fabric/Quilt JSON,
-  Forge/NeoForge TOML tables and inline `mods` arrays), generated/legacy clone exclusion,
+  Forge/NeoForge TOML tables and inline `mods` arrays), metadata-only catalog watch signature for
+  automatic rescans, generated/legacy clone exclusion,
   duplicate-name disambiguation, deterministic sorting and locked/fsynced/atomic
   `decksplit-native.json` schema 1 persistence. Hidden/temp folders in `instances/` (for example
   Prism's `.tmp`) are ignored silently. M3 remembers players and
@@ -93,7 +101,8 @@ changes or global key injection were added.
 - `crates/decksplit-app` — native Rune UI: live catalog/controller workers, remembered/replay
   assignments, navigation, capture modal, settings/logs/about, pack picker, layout/server
   preflight, Open Prism (detected portable executable only), automatic Prism install progress /
-  failure / Retry UI, and M5 live Play: explicit validation of players/controllers/server,
+  failure / Retry UI, automatic catalog watcher rescans (lobby status section and Refresh buttons
+  removed), and M5 live Play: explicit validation of players/controllers/server,
   isolated-slot preparation, bridge event/warning display, cancellation with owned-group stop,
   automatic clean return to lobby, and a failure screen with Return to lobby. The background Prism
   install worker starts once automatically when live scan finds no usable portable executable,

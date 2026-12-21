@@ -2,13 +2,16 @@
 
 use decksplit_core::geometry::LayoutChoice;
 use decksplit_prism::{
-    CatalogAvailability, CatalogScan, NativePreferences, load_preferences, save_preferences,
-    scan_catalog,
+    CatalogAvailability, CatalogScan, NativePreferences, catalog_watch_signature, load_preferences,
+    save_preferences, scan_catalog,
 };
-use rune::{ImageCache, TextEdit, Tx, Waker};
+use rune::{ImageCache, TextEdit, Tx, WakeKey, Waker};
 
 use crate::catalog::{CatalogMessage, CatalogMode, CatalogStatus};
 use crate::model::State;
+
+const WATCH_INTERVAL_SECS: f64 = 0.75;
+const CATALOG_WATCH_WAKE: WakeKey = WakeKey::new(0x6361_7461_6c6f_6701);
 
 pub fn setup_catalog(s: &mut State, waker: Waker) {
     if s.catalog.mode == CatalogMode::Live {
@@ -20,9 +23,27 @@ pub fn setup_catalog(s: &mut State, waker: Waker) {
 
 pub fn poll_catalog(s: &mut State, tx: &mut Tx) -> bool {
     let mut changed = false;
-    if s.catalog.mode == CatalogMode::Live && !s.catalog.scan_started {
-        s.request_catalog_scan();
-        changed = true;
+    if s.catalog.mode == CatalogMode::Live {
+        if !s.catalog.scan_started {
+            s.request_catalog_scan();
+            changed = true;
+        }
+        let now = tx.clock();
+        if s.catalog.next_watch_poll <= 0.0 {
+            s.catalog.next_watch_poll = now + WATCH_INTERVAL_SECS;
+        }
+        if now >= s.catalog.next_watch_poll {
+            s.catalog.next_watch_poll = now + WATCH_INTERVAL_SECS;
+            if !s.catalog.refreshing
+                && !s.catalog.install.is_installing()
+                && let Some(known) = s.catalog.watch_signature
+                && catalog_watch_signature(&s.catalog.root) != known
+            {
+                s.request_catalog_scan();
+                changed = true;
+            }
+        }
+        tx.wake_at_key(CATALOG_WATCH_WAKE, s.catalog.next_watch_poll);
     }
     if let Some(message) = s.catalog.latest.take()
         && apply_catalog_message(s, message)
@@ -40,6 +61,7 @@ fn apply_catalog_message(s: &mut State, message: CatalogMessage) -> bool {
     }
     s.catalog.applied_generation = message.generation;
     s.catalog.refreshing = false;
+    s.catalog.watch_signature = Some(message.watch);
 
     match &message.prefs {
         Ok(Some(prefs)) => {
@@ -86,7 +108,7 @@ fn apply_catalog_message(s: &mut State, message: CatalogMessage) -> bool {
                 s.catalog.stale_note = None;
             } else {
                 s.catalog.stale_note = Some(format!(
-                    "Refresh failed: {reason}. Keeping the last catalog results."
+                    "Rescan failed: {reason}. Keeping the last catalog results."
                 ));
             }
         }
@@ -108,6 +130,7 @@ impl State {
         }
         let root = self.catalog.root.clone();
         self.catalog.latest.request(generation, move |generation| {
+            let watch = catalog_watch_signature(&root);
             let scan = scan_catalog(&root);
             let prefs = load_preferences(&root);
             CatalogMessage {
@@ -115,6 +138,7 @@ impl State {
                 root,
                 scan,
                 prefs,
+                watch,
             }
         });
     }
@@ -372,6 +396,7 @@ mod tests {
         state.lobby.selected_pack = None;
         state.catalog.generation = 2;
         state.catalog.applied_generation = 1;
+        state.catalog.watch_signature = Some(9);
         state.catalog.prefs = NativePreferences {
             last_base_id: Some("gone-pack".into()),
             ..NativePreferences::default()
@@ -383,19 +408,23 @@ mod tests {
             root: root.clone(),
             scan: Ok(scan(&root)),
             prefs: Ok(Some(NativePreferences::default())),
+            watch: 5,
         };
         assert!(!apply_catalog_message(&mut state, stale));
         assert!(state.lobby.packs.is_empty());
         assert_eq!(state.catalog.status, CatalogStatus::Loading);
+        assert_eq!(state.catalog.watch_signature, Some(9));
 
         let current = CatalogMessage {
             generation: 2,
             root: root.clone(),
             scan: Ok(scan(&root)),
             prefs: Ok(Some(state.catalog.prefs.clone())),
+            watch: 7,
         };
         assert!(apply_catalog_message(&mut state, current));
         assert_eq!(state.catalog.applied_generation, 2);
+        assert_eq!(state.catalog.watch_signature, Some(7));
         assert_eq!(state.catalog.status, CatalogStatus::Ready);
         assert_eq!(state.lobby.selected_pack.as_deref(), Some("alpha-main"));
         assert!(

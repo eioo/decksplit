@@ -52,6 +52,7 @@ pub struct CatalogMessage {
     pub root: PathBuf,
     pub scan: Result<CatalogScan, CatalogScanError>,
     pub prefs: Result<Option<NativePreferences>, PrefsError>,
+    pub watch: u64,
 }
 
 pub struct CatalogUi {
@@ -75,6 +76,8 @@ pub struct CatalogUi {
     pub generation: u64,
     pub applied_generation: u64,
     pub scan_started: bool,
+    pub watch_signature: Option<u64>,
+    pub next_watch_poll: f64,
     pub latest: Latest<CatalogMessage>,
     pub image_cache: Option<ImageCache>,
     pub install: PrismInstallUi,
@@ -103,6 +106,8 @@ impl CatalogUi {
             generation: 0,
             applied_generation: 0,
             scan_started: false,
+            watch_signature: None,
+            next_watch_poll: 0.0,
             latest: Latest::default(),
             image_cache: None,
             install: PrismInstallUi::default(),
@@ -157,7 +162,7 @@ impl CatalogUi {
         match &self.status {
             CatalogStatus::Fixture => "No base instance selected".into(),
             CatalogStatus::Loading => format!("Read-only scan of {}", self.instances_dir.display()),
-            CatalogStatus::Ready => "No base instances found; prepare Prism, then Refresh".into(),
+            CatalogStatus::Ready => "No base instances found; create one in Prism Launcher".into(),
             CatalogStatus::MissingRoot => format!("Expected root: {}", self.root.display()),
             CatalogStatus::MissingPrism => format!("Expected: {}", self.prism_dir.display()),
             CatalogStatus::MissingInstances => {
@@ -308,19 +313,19 @@ impl CatalogUi {
     pub fn failing_blocker(&self) -> Option<String> {
         match &self.status {
             CatalogStatus::MissingRoot => Some(format!(
-                "Prism root not found at {}. Set --root or DECKSPLIT_ROOT, then Refresh.",
+                "Prism root not found at {}. Set --root or DECKSPLIT_ROOT; DeckSplit rescans automatically.",
                 self.root.display()
             )),
             CatalogStatus::MissingPrism => Some(format!(
-                "PrismLauncher folder not found under {}. Install portable Prism, then Refresh.",
+                "PrismLauncher folder not found under {}. Install portable Prism; DeckSplit rescans automatically.",
                 self.root.display()
             )),
             CatalogStatus::MissingInstances => Some(format!(
-                "Prism instances folder not found at {}. Open Prism once, then Refresh.",
+                "Prism instances folder not found at {}. Open Prism once; DeckSplit rescans automatically.",
                 self.instances_dir.display()
             )),
             CatalogStatus::Loading => {
-                Some("Prism catalog is scanning. Wait for Refresh to finish.".into())
+                Some("Prism catalog is scanning. Wait for the scan to finish.".into())
             }
             CatalogStatus::Installing => Some(
                 "Prism Launcher is being installed from GitHub. Wait for extraction and rescan."

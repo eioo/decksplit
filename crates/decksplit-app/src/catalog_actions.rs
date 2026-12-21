@@ -20,18 +20,18 @@ impl State {
             crate::catalog::CatalogMode::Live => {
                 self.request_catalog_scan();
                 self.log(format!(
-                    "Refreshing read-only Prism catalog from {}",
+                    "Rescanning read-only Prism catalog from {}",
                     self.catalog.root.display()
                 ));
-                tx.announce("Refreshing Prism catalog", LiveRegion::Polite);
+                tx.announce("Rescanning Prism catalog", LiveRegion::Polite);
                 tx.instant();
             }
             crate::catalog::CatalogMode::Synthetic => {
-                self.log("Catalog refresh is simulated in this preview scene; no file is read");
+                self.log("Catalog rescan is simulated in this preview scene; no file is read");
                 tx.instant();
             }
             crate::catalog::CatalogMode::Fixture => {
-                self.log("Fixture catalog has no live Prism root to refresh");
+                self.log("Fixture catalog has no live Prism root to rescan");
                 tx.instant();
             }
         }

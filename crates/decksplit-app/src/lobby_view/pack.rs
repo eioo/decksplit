@@ -1,13 +1,13 @@
-//! One wide modpack strip: icon, title/metadata, catalog status and separate actions.
+//! One wide modpack strip: icon, title/metadata and separate actions.
 
 use crate::catalog::CatalogTone;
 use crate::model::{Overlay, State};
 use crate::theme::icons;
 use crate::ui::{
-    BODY, BODY_MED, BUTTON_SMALL, CAPTION, CAPTION_MED, MONO, PACK_TITLE, Ui, focusable, icon,
-    pack_icon, secondary_button,
+    BODY, BODY_MED, BUTTON_SMALL, CAPTION, MONO, PACK_TITLE, Ui, focusable, icon, pack_icon,
+    secondary_button,
 };
-use rune::{Color, El, Tx, col, el, row, text};
+use rune::{Color, El, Tx, col, row, text};
 
 fn action_button(key: &str, label: &str, icon_def: Option<&'static rune::Icon>, ui: &Ui) -> El {
     let mut button = focusable(key, label, ui)
@@ -40,135 +40,7 @@ fn tone_color(tone: CatalogTone, ui: &Ui) -> (Color, &'static rune::Icon) {
 }
 
 pub fn pack_section(s: &State, ui: &Ui) -> El {
-    let strip = pack_strip(s, ui);
-    if !s.catalog.live_ui() {
-        return strip;
-    }
-    col()
-        .key("pack-section")
-        .w_full()
-        .shrink()
-        .gap(if ui.compact() { 6.0 } else { 8.0 })
-        .child(strip)
-        .child(catalog_status_row(s, ui))
-}
-
-fn catalog_status_row(s: &State, ui: &Ui) -> El {
-    let catalog = &s.catalog;
-    let tone = catalog.tone();
-    let (color, icon_def) = tone_color(tone, ui);
-    let pack_count = s.lobby.packs.len();
-    let summary = catalog.status_headline(pack_count);
-    let mut details = col()
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .gap(2.0)
-        .child(
-            text(summary.clone())
-                .key("catalog-summary")
-                .font(CAPTION_MED)
-                .color(color)
-                .w_full()
-                .wrap(),
-        )
-        .child(
-            text(format!(
-                "Root: {} · source: {}",
-                catalog.root.display(),
-                catalog.root_source
-            ))
-            .key("catalog-root")
-            .font(CAPTION)
-            .color(ui.p.text_secondary)
-            .w_full()
-            .truncate(),
-        )
-        .child(
-            text(format!("Preferences: {}", catalog.prefs_status_label()))
-                .key("catalog-prefs")
-                .font(CAPTION)
-                .color(if catalog.prefs_error.is_some() {
-                    ui.p.warning
-                } else {
-                    ui.p.text_muted
-                })
-                .w_full()
-                .wrap(),
-        );
-    if let Some(stale) = &catalog.stale_note {
-        details = details.child(
-            text(stale.clone())
-                .key("catalog-stale")
-                .font(CAPTION)
-                .color(ui.p.warning)
-                .w_full()
-                .wrap(),
-        );
-    }
-    if !catalog.issues.is_empty() {
-        let mut issue_text = format!("Issue: {}", catalog.issues[0].diagnostic());
-        if catalog.issues.len() > 1 {
-            issue_text.push_str(&format!(" (+{} more)", catalog.issues.len() - 1));
-        }
-        details = details.child(
-            text(issue_text)
-                .key("catalog-issues")
-                .font(CAPTION)
-                .color(ui.p.warning)
-                .w_full()
-                .wrap(),
-        );
-    }
-    if let Some(progress) = catalog.install_progress_label() {
-        details = details.child(
-            text(progress)
-                .key("catalog-install-progress")
-                .font(CAPTION)
-                .color(ui.p.text_secondary)
-                .w_full()
-                .wrap(),
-        );
-    }
-    let label = format!(
-        "Prism catalog status: {summary}; root {}; preferences {}",
-        catalog.root.display(),
-        catalog.prefs_status_label()
-    );
-    row()
-        .key("catalog-status")
-        .role("status")
-        .label(label)
-        .w_full()
-        .shrink()
-        .items_start()
-        .gap(10.0)
-        .px(if ui.compact() { 10.0 } else { 14.0 })
-        .py(if ui.compact() { 8.0 } else { 10.0 })
-        .radius(12.0)
-        .fill(ui.p.surface)
-        .border(1.0, color.alpha(0.35))
-        .child(
-            el().size(22.0, 22.0)
-                .center()
-                .child(icon(icon_def, 18.0, color)),
-        )
-        .child(details)
-        .child({
-            let mut actions = row().gap(8.0).shrink();
-            if let Some(label) = catalog.install_action_label() {
-                actions = actions.child(
-                    action_button("pack.install_prism", label, Some(&icons::REFRESH), ui)
-                        .h(if ui.comfortable() { 40.0 } else { 36.0 })
-                        .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
-                );
-            }
-            actions.child(
-                action_button("pack.refresh", "Refresh", Some(&icons::REFRESH), ui)
-                    .h(if ui.comfortable() { 40.0 } else { 36.0 })
-                    .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
-            )
-        })
+    pack_strip(s, ui)
 }
 
 pub fn pack_strip(s: &State, ui: &Ui) -> El {
@@ -196,6 +68,12 @@ pub fn pack_strip(s: &State, ui: &Ui) -> El {
 
     let mut actions = row().gap(8.0).center_y().shrink();
     if s.catalog.live_ui() {
+        if let Some(label) = s.catalog.install_action_label() {
+            actions = actions.child(
+                action_button("pack.install_prism", label, Some(&icons::REFRESH), ui)
+                    .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
+            );
+        }
         actions = actions.child(
             action_button("pack.open_prism", "Open Prism", Some(&icons::INFO), ui)
                 .on_press(|s: &mut State, tx: &mut Tx| s.open_prism_action(tx)),

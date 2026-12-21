@@ -46,11 +46,8 @@ def verify_live(
     prefs_path = root / "decksplit-native.json"
 
     if case == "live_ready":
-        summary = element(tree, "catalog-summary").get("text", "")
-        check("Prism catalog ready" in summary, "live catalog should be ready")
-        check("4 base packs" in summary, "live catalog should list four base packs")
-        check("2 generated hidden" in summary, "generated/legacy player clones should be hidden")
-        check("1 invalid skipped" in summary and "1 issue" in summary, "invalid instance should be reported")
+        check(not tree.has_key("catalog-status") and not tree.has_key("catalog-summary") and not tree.has_key("catalog-root") and not tree.has_key("catalog-prefs"), "lobby catalog status section should be removed")
+        check(not tree.has_key("pack.refresh"), "lobby should not need a Refresh button")
         check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "first sorted base pack should be selected")
         check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.1 · Fabric 0.17.3", "live metadata should come from mmc-pack.json")
         check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should show")
@@ -94,13 +91,13 @@ def verify_live(
         check(tree.has_text("Stable ID: fabulously-optimized-copy"), "live duplicate copy stable ID should be visible")
         check(tree.has_text("Controlify: unknown"), "live packs should label unknown Controlify status")
         check(str(root) in element(tree, "dialog.pack_picker.catalog_root").get("text", ""), "picker should show live root")
-        check(tree.has_key("dialog.pack_picker.refresh"), "live picker should offer Refresh")
+        check(not tree.has_key("dialog.pack_picker.refresh"), "live picker should not need a Refresh button")
     elif case == "live_prefs_switch":
         check(element(tree, "pack-title").get("text") == "Fabulously Optimized", "main pack should be selected at end")
         check(element(tree, "pack-subtitle").get("text") == "Minecraft 26.4.1 · Fabric 0.18.0", "main pack metadata should be active")
         check(element(tree, "layout-resolved").get("text") == "Left / right", "per-pack layout should restore for main")
         check(element(tree, "connection-title").get("text") == "192.168.1.50:25565", "per-pack server should restore for main")
-        check(tree.has_key("catalog-prefs") and "fabulously-optimized-main" in element(tree, "catalog-prefs").get("text", ""), "status row should show restored last pack")
+        check(not tree.has_key("catalog-prefs"), "lobby status section should be removed")
         check(tree.dialog_keys() == [], "switching should leave no modal open")
         prefs = json.loads(prefs_path.read_text())
         check(prefs.get("last_base_id") == "fabulously-optimized-main", "global last pack should persist")
@@ -110,10 +107,10 @@ def verify_live(
         tekkit = prefs.get("pack_preferences", {}).get("tekkit-main", {})
         check(tekkit.get("layout") == "automatic" and tekkit.get("server") is None, "tekkit should keep independent defaults")
     elif case == "live_refresh":
-        check(tree.dialog_keys() == ["pack-dialog"], "refresh script should end in the pack picker")
-        check(tree.has_key("dialog.pack_picker.pick:new-base-pack"), "refresh after editing Prism should discover new base pack")
+        check(tree.dialog_keys() == ["pack-dialog"], "watcher script should end in the pack picker")
+        check(tree.has_key("dialog.pack_picker.pick:new-base-pack"), "filesystem watcher should discover new base pack automatically")
         summary = element(tree, "dialog.pack_picker.catalog_summary").get("text", "")
-        check("5 base packs" in summary, "refresh should report five base packs")
+        check("5 base packs" in summary, "automatic rescan should report five base packs")
     elif case == "live_open_prism":
         check(tree.dialog_keys() == ["logs-dialog"], "Open Prism success should be visible in event log")
         check(tree.has_text_containing("Opened portable Prism Launcher via PrismLauncher"), "Open Prism success should be logged")
@@ -127,8 +124,7 @@ def verify_live(
     elif case == "live_invalid_prefs":
         check(prefs_path.read_bytes() == invalid_before, "invalid/unsupported native prefs file must never be overwritten")
         check(element(tree, "pack-title").get("text") == "Tekkit", "pack switching should still work with invalid prefs")
-        prefs_text = element(tree, "catalog-prefs").get("text", "")
-        check("existing file protected" in prefs_text, "status row should report protected invalid prefs")
+        check(not tree.has_key("catalog-prefs"), "lobby status section should be removed")
         play_label = element(tree, "play").get("label", "")
         check("Assign at least one connected controller to play." in play_label, "invalid prefs should leave controllers unbound, not block catalog use")
         check("Native preferences" not in play_label, "prefs error itself must not be reported as a Play blocker")
@@ -147,7 +143,7 @@ def verify_live(
         check(tree.has_key("settings-controllers-item:event10") and tree.has_key("settings-controllers-item:event11"), "both physical replay controllers should be listed")
         check(tree.has_text_containing("Steam Deck Controller — Unique serial · assigned to Kalle"), "controller list should show remembered owner by friendly name")
         check(tree.has_text_containing("Xbox Wireless Controller — Unique serial · assigned to Alina"), "second controller should show its owner")
-        check(tree.has_key("dialog.settings.reconnect") and tree.has_key("dialog.settings.refresh"), "live Settings should expose Rescan and Refresh catalog")
+        check(tree.has_key("dialog.settings.reconnect") and not tree.has_key("dialog.settings.refresh"), "live Settings should expose Rescan without a Refresh catalog button")
     elif case == "live_hotplug_reorder":
         check(tree.dialog_keys() == ["logs-dialog"], "hotplug script should end in Logs")
         for phrase in (

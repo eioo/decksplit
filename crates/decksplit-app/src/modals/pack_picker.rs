@@ -75,20 +75,7 @@ fn catalog_panel(s: &State, ui: &Ui) -> El {
                 .wrap(),
         );
     }
-    let mut actions = row().gap(8.0).shrink();
-    if let Some(label) = catalog.install_action_label() {
-        actions = actions.child(
-            secondary_button("dialog.pack_picker.install_prism", label, ui)
-                .h(38.0)
-                .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
-        );
-    }
-    actions = actions.child(
-        secondary_button("dialog.pack_picker.refresh", "Refresh", ui)
-            .h(38.0)
-            .on_press(|s: &mut State, tx: &mut Tx| s.refresh_catalog_action(tx)),
-    );
-    row()
+    let mut panel = row()
         .key("dialog.pack_picker.catalog")
         .w_full()
         .shrink()
@@ -98,8 +85,17 @@ fn catalog_panel(s: &State, ui: &Ui) -> El {
         .radius(10.0)
         .fill(ui.p.surface_raised)
         .border(1.0, ui.p.separator)
-        .child(summary_col)
-        .child(actions)
+        .child(summary_col);
+    if let Some(label) = catalog.install_action_label() {
+        panel = panel.child(
+            row().gap(8.0).shrink().child(
+                secondary_button("dialog.pack_picker.install_prism", label, ui)
+                    .h(38.0)
+                    .on_press(|s: &mut State, tx: &mut Tx| s.start_prism_install_action(tx)),
+            ),
+        );
+    }
+    panel
 }
 
 pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
@@ -215,15 +211,15 @@ pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
             match &s.catalog.status {
                 CatalogStatus::Loading => "Scanning the read-only Prism catalog…".to_string(),
                 CatalogStatus::MissingRoot => format!(
-                    "Prism root not found at {}. Set it with --root or DECKSPLIT_ROOT, then Refresh.",
+                    "Prism root not found at {}. Set it with --root or DECKSPLIT_ROOT; DeckSplit rescans automatically.",
                     s.catalog.root.display()
                 ),
                 CatalogStatus::MissingPrism => format!(
-                    "PrismLauncher folder not found under {}. Install portable Prism, then Refresh.",
+                    "PrismLauncher folder not found under {}. Install portable Prism; DeckSplit rescans automatically.",
                     s.catalog.root.display()
                 ),
                 CatalogStatus::MissingInstances => format!(
-                    "Prism instances folder not found at {}. Open Prism once, then Refresh.",
+                    "Prism instances folder not found at {}. Open Prism once; DeckSplit rescans automatically.",
                     s.catalog.instances_dir.display()
                 ),
                 CatalogStatus::Installing => format!(
@@ -235,7 +231,7 @@ pub(super) fn pack_picker(s: &State, ui: &Ui) -> El {
                     s.catalog.prism_dir.display()
                 ),
                 CatalogStatus::Error(reason) => format!("Catalog scan failed: {reason}"),
-                CatalogStatus::Ready => "No base Prism instances found. Create or import a base instance in Prism Launcher, then Refresh. Generated player instances are not listed.".to_string(),
+                CatalogStatus::Ready => "No base Prism instances found. Create or import a base instance in Prism Launcher; it will appear automatically. Generated player instances are not listed.".to_string(),
                 CatalogStatus::Fixture => "The fixture catalog is empty.".to_string(),
             }
         } else {

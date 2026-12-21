@@ -13,6 +13,7 @@ mod parse;
 mod preferences;
 mod release;
 mod root;
+mod watch;
 
 pub use catalog::{
     CatalogAvailability, CatalogIcon, CatalogIssue, CatalogPack, CatalogScan, CatalogScanError,
@@ -35,3 +36,4 @@ pub use root::{
     default_prism_dir, detect_prism_executable, launch_prism, legacy_default_root,
     migrate_legacy_default_root, resolve_root, root_from_env, safe_component,
 };
+pub use watch::catalog_watch_signature;

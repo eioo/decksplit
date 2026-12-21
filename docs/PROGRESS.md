@@ -1031,3 +1031,66 @@ Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
   untouched.
 - **Next smallest task:** review and retest on the host: Start quick-assign, unfocused window input,
   and Play Minecraft with the existing migrated `target/debug/data` root; then hardware validation.
+
+## Post-M5 follow-up — 2026-12-21 / automatic catalog watcher and lobby status cleanup
+
+- **Status:** complete for host-verifiable behavior; physical Steam Deck/Prism/Minecraft hardware
+  validation remains pending.
+- **Bug / root cause:** the live lobby rendered a second catalog status section below the pack
+  strip (summary, root/source, preferences, stale/issues, install progress, Refresh), duplicating
+  catalog details already available in the pack picker, Settings and readiness Details. Catalog
+  changes also required tapping Refresh or controller X.
+- **Implemented:**
+  - **Metadata-only catalog watcher:** new `decksplit-prism::catalog_watch_signature(root)`
+    (`crates/decksplit-prism/src/watch.rs`) hashes metadata for root/Prism/instances folders,
+    `instance.cfg`, `mmc-pack.json`, `minecraft/mods` jar entries, icons, Prism executable
+    candidates and legacy `decksplit-v4.json`. Missing paths are part of the signature; hidden
+    temp folders such as Prism's `.tmp` and unmonitored directory mtime/ctime changes are ignored
+    so unrelated log/preference writes do not trigger rescans.
+  - **Automatic rescan loop:** `CatalogUi` tracks the last applied watch signature and a 750 ms
+    keyed Rune wake (`WakeKey`/`tx.wake_at_key`). `poll_catalog` checks the signature only when
+    due, skips while a scan or Prism install is already running, and requests a scan only when the
+    signature changes. `CatalogMessage` carries the signature captured before scanning so
+    stale-token messages never update the baseline; changes occurring during a scan are detected
+    on the next poll.
+  - **Lobby cleanup:** removed the entire lobby catalog status row (`catalog-status`, summary,
+    root, preferences, stale/issues/install progress, `pack.refresh`) from
+    `lobby_view/pack.rs`. `Install Prism`/`Retry install` remains in the pack strip when needed;
+    pack subtitle continues to show loading/error/install progress when no pack is selected.
+  - **Refresh buttons removed:** pack picker and Settings no longer render Refresh buttons; their
+    empty/blocker wording now says DeckSplit rescans automatically. Catalog details remain in the
+    pack picker/Settings/readiness Details. Controller X keeps the internal manual rescan action
+    as an optional fallback.
+  - **Tests/scripts:** added prism watch signature tests (creation, rename, mods jar, legacy v4,
+    icon, removal, hidden `.tmp` ignored); runtime stale-message test now verifies watch baseline
+    is updated only by current messages. Live `m2_live_refresh` no longer taps Refresh; it edits
+    Prism at 0.6 s and verifies the watcher discovers the new base pack before opening the picker.
+    Synthetic/live headless checks assert lobby status keys and all visible Refresh buttons are
+    absent, while Retry install/pack-strip progress still work.
+- **Tests executed (exact commands + results):**
+  - `cargo fmt --all -- --check` → clean.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` → clean, no issues.
+  - `cargo test --workspace --locked` → **122 passed, 1 ignored** (25 suites), including the new
+    prism watcher signature test.
+  - `cd backend && python3 -m unittest -q test_bridge test_v4 test_serverpack` → **36 tests OK**
+    (unchanged backend; rerun clean).
+  - `python3 scripts/headless/run.py` → **92/92 scripted headless checks passed** (73
+    fixture/synthetic + 19 live `--no-prism-install`), including automatic watcher live refresh.
+  - `python3 scripts/headless/scenes.py` → **141/141 scene artifacts rendered at scale 1**.
+- **Actual hardware tests (or pending):** not performed; automatic rescan with real Prism Launcher
+  creating/removing instances or mods on Steam Deck still needs hardware confirmation.
+- **Decisions/deviations:** chose lightweight metadata polling instead of OS inotify to stay
+  portable/dependency-free and use Rune's keyed wake timer; a 750 ms scan cadence balances
+  responsiveness and I/O. Visible Refresh buttons were removed while controller X rescan remains
+  an internal fallback. Settings/pack picker retain catalog details (root/summary/prefs) even
+  though the lobby section is gone.
+- **Known flaws / limitations:** signature uses file metadata (size/mtime/ctime/inode) rather than
+  content hashes; same-metadata in-place content changes could be missed, and heavily populated
+  mods directories cost metadata reads every 750 ms. Scans triggered during an active scan/install
+  are deferred to the next timed poll. Controller X manual rescan remains undocumented in visible
+  buttons but is listed in the footer hint.
+- **Confirmation:** No real Minecraft/Java launch, no device grabs, no permission/system/global
+  config changes, no `ref/` changes and no repository fixture mutations; untracked `prism/` left
+  untouched.
+- **Next smallest task:** review the cleaned lobby and watcher behavior, then validate automatic
+  rescan plus existing controller/Prism/session flows on the Steam Deck.
