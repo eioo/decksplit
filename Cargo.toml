@@ -4,6 +4,7 @@ members = [
     "crates/decksplit-core",
     "crates/decksplit-platform",
     "crates/decksplit-prism",
+    "crates/decksplit-runtime",
     "crates/decksplit-app",
 ]
 

@@ -1,0 +1,13 @@
+[package]
+name = "decksplit-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+decksplit-core = { path = "../decksplit-core" }
+decksplit-platform = { path = "../decksplit-platform" }
+libc = "0.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
