@@ -339,10 +339,7 @@ mod tests {
 
     fn live_state(enabled: bool) -> State {
         let mut state = State {
-            catalog: CatalogUi::live(
-                PathBuf::from("/home/deck/DeckSplit/partydeck-minecraft"),
-                "--root",
-            ),
+            catalog: CatalogUi::live(PathBuf::from("/home/deck/DeckSplit/data"), "--root"),
             ..State::default()
         };
         state.catalog.install.enabled = enabled;

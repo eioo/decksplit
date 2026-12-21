@@ -301,14 +301,14 @@ def verify(name: str, tree: Tree) -> None:
     elif name == "catalog_open_prism_preview":
         check(tree.dialog_keys() == ["open-prism-dialog"], "synthetic Open Prism preview should open")
         check(tree.has_text_containing("Open Prism starts only the detected portable Prism Launcher executable"), "live Open Prism safety text missing")
-        check(element(tree, "open-prism-root").get("text") == "/home/deck/DeckSplit/partydeck-minecraft", "Open Prism should show managed root")
-        check(element(tree, "open-prism-executable").get("text") == "/home/deck/DeckSplit/partydeck-minecraft/PrismLauncher/PrismLauncher", "Open Prism should show detected executable path")
+        check(element(tree, "open-prism-root").get("text") == "/home/deck/DeckSplit/data", "Open Prism should show managed root")
+        check(element(tree, "open-prism-executable").get("text") == "/home/deck/DeckSplit/data/PrismLauncher/PrismLauncher", "Open Prism should show detected executable path")
         check(not tree.has_key("session-running"), "Open Prism must not start a session or game")
         check(tree.has_key("catalog-indicator") and not tree.has_key("fixture-indicator"), "live catalog indicator should replace fixture indicator")
     elif name == "catalog_picker_status":
         check(tree.dialog_keys() == ["pack-dialog"], "catalog pack picker should be open")
         root_text = element(tree, "dialog.pack_picker.catalog_root").get("text", "")
-        check("/home/deck/DeckSplit/partydeck-minecraft" in root_text, "picker should show catalog root")
+        check("/home/deck/DeckSplit/data" in root_text, "picker should show catalog root")
         check(tree.has_key("dialog.pack_picker.refresh"), "picker should offer Refresh")
         check(element(tree, "dialog.pack_picker.catalog_summary").get("text", "").startswith("Prism catalog ready · 3 base packs"), "picker catalog summary missing")
         check(tree.has_text("Stable ID: fabulously-optimized-main"), "duplicate stable ID main should be shown intact")
@@ -318,8 +318,8 @@ def verify(name: str, tree: Tree) -> None:
         check(not tree.has_key("dialog.pack_picker.pick:legacy-player-pack"), "legacy generated clone must not be listed")
     elif name == "catalog_missing_root_blocked":
         check(tree.dialog_keys() == ["issues-dialog"], "details should open for missing root")
-        check(tree.has_text_containing("Prism root not found at /home/deck/DeckSplit/partydeck-minecraft"), "missing root blocker missing")
-        check(element(tree, "issues-catalog-root").get("text", "").startswith("Catalog root: /home/deck/DeckSplit/partydeck-minecraft"), "issues should include catalog root")
+        check(tree.has_text_containing("Prism root not found at /home/deck/DeckSplit/data"), "missing root blocker missing")
+        check(element(tree, "issues-catalog-root").get("text", "").startswith("Catalog root: /home/deck/DeckSplit/data"), "issues should include catalog root")
         check("Root folder not found" in element(tree, "issues-catalog-status").get("text", ""), "issues should include catalog status")
         check(tree.label_contains("play", "unavailable") and element(tree, "play").get("disabled") is True, "Play must be disabled while root is missing")
     elif name == "catalog_invalid_blocked":
@@ -370,7 +370,7 @@ def verify(name: str, tree: Tree) -> None:
     elif name == "catalog_settings_live":
         check(tree.dialog_keys() == ["settings-dialog"], "synthetic catalog Settings should open")
         check(tree.has_key("settings-catalog"), "Settings should include Prism catalog card")
-        check("/home/deck/DeckSplit/partydeck-minecraft" in element(tree, "settings-catalog-root").get("text", ""), "Settings card should show catalog root")
+        check("/home/deck/DeckSplit/data" in element(tree, "settings-catalog-root").get("text", ""), "Settings card should show catalog root")
         check("Prism catalog ready" in element(tree, "settings-catalog-summary").get("text", ""), "Settings card should show catalog summary")
         check("Loaded · last pack fabulously-optimized-main" in element(tree, "settings-prefs").get("text", ""), "Settings card should show native prefs state")
         check(tree.has_key("dialog.settings.refresh") and tree.has_key("dialog.settings.open_prism"), "Settings should offer Refresh catalog and Open Prism")

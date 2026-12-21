@@ -75,12 +75,32 @@ fn resolve_launch_root() -> (PathBuf, String) {
     let executable = std::env::current_exe().ok();
     let env_root = std::env::var_os(decksplit_prism::ROOT_ENV).map(PathBuf::from);
     let resolved = decksplit_prism::resolve_root(executable.as_deref(), env_root.as_deref());
-    let source = if resolved.from_env {
-        decksplit_prism::ROOT_ENV.to_string()
-    } else {
-        "default next to executable".to_string()
-    };
-    (resolved.root, source)
+    if resolved.from_env {
+        return (resolved.root, decksplit_prism::ROOT_ENV.to_string());
+    }
+    match decksplit_prism::migrate_legacy_default_root(executable.as_deref()) {
+        Ok(Some((legacy, current))) => {
+            eprintln!(
+                "DeckSplit: moved existing data folder {} to {}",
+                legacy.display(),
+                current.display()
+            );
+            (current, "default next to executable".to_string())
+        }
+        Ok(None) => (resolved.root, "default next to executable".to_string()),
+        Err(reason) => {
+            if let Some(legacy) = decksplit_prism::legacy_default_root(executable.as_deref())
+                && legacy.is_dir()
+            {
+                eprintln!(
+                    "DeckSplit: could not rename legacy data folder ({reason}); using {} in place",
+                    legacy.display()
+                );
+                return (legacy, "legacy folder next to executable".to_string());
+            }
+            (resolved.root, "default next to executable".to_string())
+        }
+    }
 }
 
 fn resolve_prism_install_enabled() -> bool {
@@ -135,8 +155,10 @@ fn resolve_session_launch_config() -> SessionLaunchConfig {
         if value == "direct" {
             config.use_gamescope = false;
             config.enable_kwin = false;
+            config.allow_direct_fallback = false;
         } else if value == "gamescope" {
             config.use_gamescope = true;
+            config.allow_direct_fallback = false;
         }
     }
     if let Some(path) = std::env::var_os("DECKSPLIT_BRIDGE")
@@ -154,8 +176,10 @@ fn resolve_session_launch_config() -> SessionLaunchConfig {
                 if value == "direct" {
                     config.use_gamescope = false;
                     config.enable_kwin = false;
+                    config.allow_direct_fallback = false;
                 } else if value == "gamescope" {
                     config.use_gamescope = true;
+                    config.allow_direct_fallback = false;
                 }
             }
             index += 2;
@@ -165,8 +189,10 @@ fn resolve_session_launch_config() -> SessionLaunchConfig {
             if value == "direct" {
                 config.use_gamescope = false;
                 config.enable_kwin = false;
+                config.allow_direct_fallback = false;
             } else if value == "gamescope" {
                 config.use_gamescope = true;
+                config.allow_direct_fallback = false;
             }
             index += 1;
             continue;
@@ -272,5 +298,6 @@ fn main() {
         let handle = ready_handle.clone();
         handle.update(|s, tx| s.ensure_initial_scan(tx));
     })
+    .on_focus(model::on_window_focus)
     .run();
 }

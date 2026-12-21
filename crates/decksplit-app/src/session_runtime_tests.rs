@@ -54,6 +54,7 @@ fn live_state_with_devices(dir: &Path) -> State {
             bridge_script: Some(backend),
             use_gamescope: false,
             enable_kwin: false,
+            allow_direct_fallback: true,
             screen_width: 1280,
             screen_height: 800,
         },
@@ -101,6 +102,61 @@ fn live_state_with_devices(dir: &Path) -> State {
         issues: Vec::new(),
     });
     state
+}
+
+#[test]
+fn gamescope_fallback_only_applies_to_auto_default_not_explicit_gamescope() {
+    let auto = SessionLaunchConfig::default();
+    let fallback = resolve_effective_display(&auto, false);
+    assert!(!fallback.use_gamescope);
+    assert!(!fallback.enable_kwin);
+    assert!(
+        fallback
+            .fallback_warning
+            .as_deref()
+            .is_some_and(|warning| warning.contains("Gamescope not found"))
+    );
+    let available = resolve_effective_display(&auto, true);
+    assert!(available.use_gamescope);
+    assert!(available.enable_kwin);
+    assert!(available.fallback_warning.is_none());
+
+    let explicit = SessionLaunchConfig {
+        allow_direct_fallback: false,
+        ..SessionLaunchConfig::default()
+    };
+    let strict = resolve_effective_display(&explicit, false);
+    assert!(strict.use_gamescope);
+    assert!(strict.enable_kwin);
+    assert!(strict.fallback_warning.is_none());
+
+    let direct = SessionLaunchConfig {
+        use_gamescope: false,
+        allow_direct_fallback: true,
+        ..SessionLaunchConfig::default()
+    };
+    let direct_display = resolve_effective_display(&direct, true);
+    assert!(!direct_display.use_gamescope);
+    assert!(!direct_display.enable_kwin);
+    assert!(direct_display.fallback_warning.is_none());
+}
+
+#[test]
+fn live_request_uses_direct_bwrap_when_gamescope_fallback_is_selected() {
+    let dir = temp_dir("fallback-request");
+    let mut state = live_state_with_devices(&dir);
+    state.session_launch.use_gamescope = true;
+    state.session_launch.enable_kwin = true;
+    state.session_launch.allow_direct_fallback = true;
+    let display = resolve_effective_display(&state.session_launch, false);
+    let request = build_session_request_for_display(&state, &display).expect("request");
+    assert!(!request.config.use_gamescope);
+    let session = build_session_plan(&request).expect("plan");
+    assert_eq!(
+        session.plan.display,
+        decksplit_runtime::plan::DisplayBackend::DirectBwrap
+    );
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -1,7 +1,9 @@
 //! Assignment capture and confirmation for the pure lobby reducer.
 
 use crate::lobby::LobbyState;
-use crate::model::{AssignmentFlow, CaptureCandidate, ControllerBinding};
+use crate::model::{
+    AssignmentFlow, CaptureCandidate, ControllerBinding, PlayerControllerStatus, QuickAssignment,
+};
 
 impl LobbyState {
     pub fn begin_assignment(&mut self, player_id: &str) -> bool {
@@ -93,5 +95,53 @@ impl LobbyState {
     pub fn unassign_player(&mut self, player_id: &str) {
         self.bindings.retain(|b| b.player_id != player_id);
         self.last_validation = None;
+    }
+
+    /// One-press Start assignment: bind a connected, currently unowned controller to the first
+    /// player who has no connected controller (in player-list order). Existing stale bindings for
+    /// that player are replaced; conflicted players are never auto-assigned.
+    pub fn quick_assign_first_available(&mut self, live_id: &str) -> Option<QuickAssignment> {
+        let controller = self
+            .controllers
+            .iter()
+            .find(|controller| controller.live_id == live_id && controller.connected)?
+            .clone();
+        let (key, persistent) = Self::binding_key(&controller);
+        if self
+            .bindings
+            .iter()
+            .any(|binding| binding.key == key && binding.persistent == persistent)
+        {
+            return None;
+        }
+        let player = self
+            .players
+            .iter()
+            .find(|player| {
+                matches!(
+                    self.player_controller_status(&player.id),
+                    PlayerControllerStatus::Unassigned
+                        | PlayerControllerStatus::Disconnected { .. }
+                )
+            })?
+            .clone();
+        // One controller per player and one player per controller.
+        self.bindings
+            .retain(|binding| binding.player_id != player.id);
+        self.bindings
+            .retain(|binding| !(binding.key == key && binding.persistent == persistent));
+        self.bindings.push(ControllerBinding {
+            key,
+            player_id: player.id.clone(),
+            persistent,
+            label: controller.name.clone(),
+        });
+        self.last_validation = None;
+        Some(QuickAssignment {
+            player_id: player.id,
+            display_name: player.display_name,
+            controller_name: controller.name,
+            persistent,
+        })
     }
 }

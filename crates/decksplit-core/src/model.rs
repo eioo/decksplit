@@ -127,3 +127,11 @@ pub struct ActiveSlot {
     pub controller_name: String,
     pub persistent: bool,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuickAssignment {
+    pub player_id: String,
+    pub display_name: String,
+    pub controller_name: String,
+    pub persistent: bool,
+}

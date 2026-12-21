@@ -332,7 +332,7 @@ fn read_instance(
         loader: metadata
             .loader
             .unwrap_or_else(|| "Unknown loader".to_string()),
-        controlify: None,
+        controlify: crate::controlify::detect_controlify(instance),
         icon,
     };
     Ok((pack, warnings))

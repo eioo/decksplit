@@ -28,6 +28,9 @@ pub struct SessionLaunchConfig {
     pub bridge_script: Option<PathBuf>,
     pub use_gamescope: bool,
     pub enable_kwin: bool,
+    /// Default mode falls back to direct Bubblewrap windows when gamescope is not installed.
+    /// Explicit `--runtime-display gamescope` keeps the strict missing-dependency error.
+    pub allow_direct_fallback: bool,
     pub screen_width: u32,
     pub screen_height: u32,
 }
@@ -38,10 +41,57 @@ impl Default for SessionLaunchConfig {
             bridge_script: None,
             use_gamescope: true,
             enable_kwin: true,
+            allow_direct_fallback: true,
             screen_width: 1280,
             screen_height: 800,
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EffectiveDisplay {
+    pub use_gamescope: bool,
+    pub enable_kwin: bool,
+    pub fallback_warning: Option<String>,
+}
+
+pub fn resolve_effective_display(
+    config: &SessionLaunchConfig,
+    gamescope_available: bool,
+) -> EffectiveDisplay {
+    if !config.use_gamescope {
+        return EffectiveDisplay {
+            use_gamescope: false,
+            enable_kwin: false,
+            fallback_warning: None,
+        };
+    }
+    if gamescope_available {
+        return EffectiveDisplay {
+            use_gamescope: true,
+            enable_kwin: config.enable_kwin,
+            fallback_warning: None,
+        };
+    }
+    if config.allow_direct_fallback {
+        return EffectiveDisplay {
+            use_gamescope: false,
+            enable_kwin: false,
+            fallback_warning: Some(
+                "Gamescope not found — falling back to direct Bubblewrap windows without KWin split-screen layout."
+                    .into(),
+            ),
+        };
+    }
+    EffectiveDisplay {
+        use_gamescope: true,
+        enable_kwin: config.enable_kwin,
+        fallback_warning: None,
+    }
+}
+
+fn gamescope_available() -> bool {
+    decksplit_runtime::find_executable(std::path::Path::new("gamescope")).is_some()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -162,7 +212,16 @@ fn resolve_bridge_script(configured: Option<&PathBuf>) -> Option<PathBuf> {
     candidates.into_iter().find(|path| path.is_file())
 }
 
-pub fn build_session_request(state: &State) -> Result<SessionRequest, String> {
+#[cfg(test)]
+fn build_session_request(state: &State) -> Result<SessionRequest, String> {
+    let display = resolve_effective_display(&state.session_launch, gamescope_available());
+    build_session_request_for_display(state, &display)
+}
+
+fn build_session_request_for_display(
+    state: &State,
+    display: &EffectiveDisplay,
+) -> Result<SessionRequest, String> {
     if state.catalog.mode != CatalogMode::Live {
         return Err("Live session launch is only available in live mode.".into());
     }
@@ -229,7 +288,7 @@ pub fn build_session_request(state: &State) -> Result<SessionRequest, String> {
         devices,
         slots,
         config: RuntimeConfig {
-            use_gamescope: state.session_launch.use_gamescope,
+            use_gamescope: display.use_gamescope,
             ..RuntimeConfig::default()
         },
     })
@@ -256,7 +315,8 @@ impl State {
             tx.announce(format!("Play blocked: {first}"), LiveRegion::Assertive);
             return;
         }
-        let request = match build_session_request(self) {
+        let display = resolve_effective_display(&self.session_launch, gamescope_available());
+        let request = match build_session_request_for_display(self, &display) {
             Ok(request) => request,
             Err(message) => {
                 self.live_session.phase = Some(LiveSessionPhase {
@@ -295,6 +355,10 @@ impl State {
         }
         self.live_session.stop.store(false, Ordering::Relaxed);
         self.live_session.warnings.clear();
+        if let Some(warning) = &display.fallback_warning {
+            self.live_session.warnings.push(warning.clone());
+            self.log(format!("Display fallback — {warning}"));
+        }
         self.live_session.log_dir = Some(log_dir.clone());
         self.live_session.slots = session
             .slots
@@ -331,7 +395,7 @@ impl State {
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
-        let enable_kwin = self.session_launch.enable_kwin && self.session_launch.use_gamescope;
+        let enable_kwin = display.enable_kwin;
         let inbox = Arc::clone(&self.live_session.inbox);
         let stop = Arc::clone(&self.live_session.stop);
         let plan = session.plan;

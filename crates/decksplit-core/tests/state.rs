@@ -59,6 +59,67 @@ fn layout_selection_respects_supported_player_counts() {
 }
 
 #[test]
+fn quick_assign_binds_first_player_without_controller_and_never_steals() {
+    let mut state = base();
+    // Both fixture players already have controllers; the spare 8BitDo has no available player.
+    assert!(state.quick_assign_first_available("evdev-8bitdo").is_none());
+    assert_eq!(state.unassigned_controllers().len(), 1);
+
+    // Unassign Alina: the spare controller goes to the first available player.
+    state.unassign_player("player-alina");
+    let assigned = state
+        .quick_assign_first_available("evdev-8bitdo")
+        .expect("Alina is available");
+    assert_eq!(assigned.player_id, "player-alina");
+    assert_eq!(assigned.display_name, "Alina");
+    assert_eq!(assigned.controller_name, "8BitDo Ultimate");
+    assert!(assigned.persistent);
+    assert!(matches!(
+        state.player_controller_status("player-alina"),
+        PlayerControllerStatus::Remembered { controller } if controller.live_id == "evdev-8bitdo"
+    ));
+    assert!(state.quick_assign_first_available("evdev-8bitdo").is_none());
+
+    // A player with a disconnected remembered controller is also available; the explicit Start
+    // press replaces the stale binding rather than assigning a later player.
+    state.controllers[0].connected = false;
+    state.unassign_player("player-alina");
+    let assigned = state
+        .quick_assign_first_available("evdev-xbox")
+        .expect("Kalle's disconnected slot is available");
+    assert_eq!(assigned.player_id, "player-kalle");
+    assert!(matches!(
+        state.player_controller_status("player-kalle"),
+        PlayerControllerStatus::Remembered { controller } if controller.live_id == "evdev-xbox"
+    ));
+
+    // Identity-less controllers remain session-only when explicitly quick-assigned.
+    state.bindings.clear();
+    state.controllers = vec![
+        Controller {
+            live_id: "event-1".into(),
+            name: "Generic Pad".into(),
+            identity_kind: "No reliable identity — ambiguous".into(),
+            identity_key: None,
+            connected: true,
+        },
+        Controller {
+            live_id: "event-2".into(),
+            name: "Generic Pad".into(),
+            identity_kind: "No reliable identity — ambiguous".into(),
+            identity_key: None,
+            connected: true,
+        },
+    ];
+    let first = state.quick_assign_first_available("event-1").unwrap();
+    assert_eq!(first.player_id, "player-kalle");
+    assert!(!first.persistent);
+    let second = state.quick_assign_first_available("event-2").unwrap();
+    assert_eq!(second.player_id, "player-alina");
+    assert!(!second.persistent);
+}
+
+#[test]
 fn remembered_binding_survives_reordering_and_changed_event_nodes() {
     let mut state = base();
     // Reconnect in reverse order with different /dev/input/eventN handles.

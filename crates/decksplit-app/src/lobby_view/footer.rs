@@ -142,7 +142,7 @@ pub fn footer(s: &State, ui: &Ui) -> El {
 
     let keyboard_hint = "Tab / arrows move · Enter select · Esc back";
     let controller_hint = if s.controllers.live() && s.controllers.connected > 0 {
-        "D-pad / left stick move · A select · B back · X refresh · "
+        "D-pad / left stick move · A select · B back · X refresh · Start assign · "
     } else {
         ""
     };

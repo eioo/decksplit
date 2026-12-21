@@ -38,6 +38,12 @@ class TestV4(unittest.TestCase):
         with zipfile.ZipFile(jar,"w") as archive:
             archive.writestr("META-INF/neoforge.mods.toml",'[[mods]]\nmodId="other"\n[[dependencies.other]]\nmodId="controlify"\n')
         self.assertFalse(v.has_controlify(self.base))
+        with zipfile.ZipFile(jar,"w") as archive:
+            archive.writestr("META-INF/neoforge.mods.toml",'mods = [{modId = \'controlify\', version = \'4.1.0\'}]\ndependencies.controlify = [{modId = \'minecraft\'}]\n')
+        self.assertTrue(v.has_controlify(self.base))
+        with zipfile.ZipFile(jar,"w") as archive:
+            archive.writestr("META-INF/neoforge.mods.toml",'mods = [{modId = \'other\', version = \'1\'}]\ndependencies.other = [{modId = \'controlify\'}]\n')
+        self.assertFalse(v.has_controlify(self.base))
     def test_merge_controlify_profiles(self):
         _,_,_,p=self.player()
         folder=p/"minecraft/config/controlify";folder.mkdir(parents=True)

@@ -50,6 +50,7 @@ pub struct State {
     pub events: Vec<String>,
     pub focused_preview_player: Option<String>,
     pub initial_focus_pending: bool,
+    pub window_focused: bool,
     pub session_launch: SessionLaunchConfig,
     pub live_session: LiveSessionUi,
 }
@@ -75,6 +76,7 @@ impl Default for State {
             ],
             focused_preview_player: None,
             initial_focus_pending: true,
+            window_focused: true,
             session_launch: SessionLaunchConfig::default(),
             live_session: LiveSessionUi::default(),
         }
@@ -247,6 +249,28 @@ pub fn poll(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
     let session = crate::session_runtime::poll_session(s, seconds, tx);
     let install = crate::catalog_install::poll_prism_install(s, tx);
     focus || catalog || controllers || session || install
+}
+
+/// Native window focus callback: controller input/navigation is only live while the window is
+/// active. Blur resets held navigation state and drops queued input without emitting actions.
+pub fn on_window_focus(s: &mut State, focused: bool, tx: &mut Tx) {
+    if s.window_focused == focused {
+        return;
+    }
+    s.window_focused = focused;
+    s.controllers.nav.reset();
+    s.controllers.suppressed_buttons.clear();
+    if !focused {
+        if let Ok(mut inbox) = s.controllers.inbox.lock() {
+            inbox.inputs.clear();
+        }
+        if s.controllers.live() {
+            s.log("Window lost focus — controller input paused");
+        }
+    } else if s.controllers.live() {
+        s.log("Window focused — controller input enabled");
+    }
+    tx.instant();
 }
 
 /// One-time deterministic initial-focus rule for the main lobby/session.

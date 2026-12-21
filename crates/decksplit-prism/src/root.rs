@@ -6,7 +6,8 @@ use std::process::{Command, Stdio};
 use std::os::unix::fs::PermissionsExt;
 
 pub const ROOT_ENV: &str = "DECKSPLIT_ROOT";
-pub const DEFAULT_ROOT_DIR: &str = "partydeck-minecraft";
+pub const DEFAULT_ROOT_DIR: &str = "data";
+pub const LEGACY_ROOT_DIR: &str = "partydeck-minecraft";
 const PRISM_DIR: &str = "PrismLauncher";
 pub(crate) const PRISM_EXECUTABLES: [&str; 2] = ["PrismLauncher", "prismlauncher"];
 
@@ -17,8 +18,8 @@ pub struct RootConfig {
 }
 
 /// Resolve the app root without touching the environment: an explicit override wins, otherwise
-/// `<executable directory>/partydeck-minecraft`. If the executable path is unavailable, fall back
-/// to `./partydeck-minecraft`. Kept pure so tests do not mutate process-global environment.
+/// `<executable directory>/data`. If the executable path is unavailable, fall back to `./data`.
+/// Kept pure so tests do not mutate process-global environment.
 pub fn resolve_root(executable: Option<&Path>, override_root: Option<&Path>) -> RootConfig {
     if let Some(root) = override_root.filter(|path| !path.as_os_str().is_empty()) {
         return RootConfig {
@@ -41,6 +42,63 @@ pub fn root_from_env() -> RootConfig {
     let executable = std::env::current_exe().ok();
     let override_root = std::env::var_os(ROOT_ENV).map(PathBuf::from);
     resolve_root(executable.as_deref(), override_root.as_deref())
+}
+
+/// Move the legacy default `<executable dir>/partydeck-minecraft` root to the new default
+/// `<executable dir>/data` when `data` does not exist yet. User data inside the legacy root is
+/// preserved byte-for-byte by the same-directory rename. Never follows symlinks, never replaces
+/// an existing `data` directory, and never touches an explicit override root.
+pub fn migrate_legacy_default_root(
+    executable: Option<&Path>,
+) -> Result<Option<(PathBuf, PathBuf)>, String> {
+    let Some(base_dir) = executable
+        .and_then(Path::parent)
+        .filter(|parent| !parent.as_os_str().is_empty())
+    else {
+        return Ok(None);
+    };
+    let current = base_dir.join(DEFAULT_ROOT_DIR);
+    match std::fs::symlink_metadata(&current) {
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "Cannot inspect default root {}: {error}",
+                current.display()
+            ));
+        }
+    }
+    let legacy = base_dir.join(LEGACY_ROOT_DIR);
+    let meta = match std::fs::symlink_metadata(&legacy) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(format!(
+                "Cannot inspect legacy root {}: {error}",
+                legacy.display()
+            ));
+        }
+    };
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Ok(None);
+    }
+    std::fs::rename(&legacy, &current).map_err(|error| {
+        format!(
+            "Cannot move legacy root {} to {}: {error}",
+            legacy.display(),
+            current.display()
+        )
+    })?;
+    Ok(Some((legacy, current)))
+}
+
+/// Legacy default root path beside the executable, used for an in-place fallback when migration
+/// fails so existing Prism/player data stays reachable.
+pub fn legacy_default_root(executable: Option<&Path>) -> Option<PathBuf> {
+    executable
+        .and_then(Path::parent)
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(|parent| parent.join(LEGACY_ROOT_DIR))
 }
 
 pub fn default_prism_dir(root: &Path) -> PathBuf {

@@ -7,6 +7,7 @@
 
 mod archive;
 mod catalog;
+mod controlify;
 mod install;
 mod parse;
 mod preferences;
@@ -30,6 +31,7 @@ pub use release::{
     select_latest_release, valid_stable_tag,
 };
 pub use root::{
-    DEFAULT_ROOT_DIR, ROOT_ENV, RootConfig, default_instances_dir, default_prism_dir,
-    detect_prism_executable, launch_prism, resolve_root, root_from_env, safe_component,
+    DEFAULT_ROOT_DIR, LEGACY_ROOT_DIR, ROOT_ENV, RootConfig, default_instances_dir,
+    default_prism_dir, detect_prism_executable, launch_prism, legacy_default_root,
+    migrate_legacy_default_root, resolve_root, root_from_env, safe_component,
 };

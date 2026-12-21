@@ -117,6 +117,7 @@ def has_controlify(instance):
                     raw=metadata(name)
                     if raw is None: continue
                     if re.search(r"""(?ms)^\s*\[\[mods\]\]\s*$(?:(?!^\s*\[).)*?^\s*modId\s*=\s*['"]controlify['"]\s*(?:#.*)?$""",raw): return True
+                    if re.search(r"""(?m)^\s*mods\s*=\s*\[[^\]]*?\{\s*modId\s*=\s*['"]controlify['"]""",raw): return True
         except (OSError,ValueError,RuntimeError,zipfile.BadZipFile,NotImplementedError,zlib.error): continue
     return False
 def recommend_controlify(instance):

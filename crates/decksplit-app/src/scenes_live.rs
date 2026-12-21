@@ -44,7 +44,7 @@ fn synthetic_live_session(stage: LiveSessionStage, slot_statuses: [LiveSlotStatu
         },
     ];
     s.live_session.log_dir = Some(PathBuf::from(
-        "/home/deck/DeckSplit/partydeck-minecraft/v4-logs/decksplit-session",
+        "/home/deck/DeckSplit/data/v4-logs/decksplit-session",
     ));
     s.log("Synthetic live session preview — no process or slot was launched");
     s

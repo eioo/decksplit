@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::State;
+use crate::model::{State, on_window_focus};
 use decksplit_core::PlayerControllerStatus;
 use decksplit_platform::load_fixture;
 
@@ -268,6 +268,190 @@ fn capture_consumes_new_press_and_ignores_held_repeat_and_release() {
             ..
         })
     ));
+}
+
+fn push_button(
+    state: &mut State,
+    live_id: &str,
+    button: decksplit_platform::input::PadButton,
+    pressed: bool,
+) {
+    push_input(
+        state,
+        live_id,
+        decksplit_platform::input::PadSignal::Button { button, pressed },
+    );
+}
+
+#[test]
+fn start_button_quick_assigns_connected_controller_to_first_available_player() {
+    let root = std::env::temp_dir().join(format!("decksplit-start-quick-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut state = live_state();
+    state.catalog = crate::catalog::CatalogUi::live(root.clone(), "--root");
+    state.catalog.prefs.players = vec![
+        NativePlayer {
+            id: "player-kalle".into(),
+            display_name: "Kalle".into(),
+            offline_alias: "Kalle".into(),
+        },
+        NativePlayer {
+            id: "player-alina".into(),
+            display_name: "Alina".into(),
+            offline_alias: "Alina".into(),
+        },
+    ];
+    state.controllers.prefs_applied = true;
+    state.controllers.started = true;
+    state.lobby.bindings = vec![ControllerBinding {
+        key: "serial:c284db91362aaf455c1974812f06d18d33fa574f1d1142d6eea5744039e07805".into(),
+        player_id: "player-kalle".into(),
+        persistent: true,
+        label: "Steam Deck Controller".into(),
+    }];
+    state.apply_controller_snapshot(fixture("m3-live.json"));
+    let mut tx = Tx::default();
+    push_button(
+        &mut state,
+        "event11",
+        decksplit_platform::input::PadButton::Start,
+        true,
+    );
+    assert!(poll_controllers(&mut state, 1.0, &mut tx));
+    match state.lobby.player_controller_status("player-alina") {
+        PlayerControllerStatus::Remembered { controller } => {
+            assert_eq!(controller.live_id, "event11");
+        }
+        other => panic!("expected Alina to receive Xbox controller, got {other:?}"),
+    }
+    assert!(
+        state
+            .events
+            .iter()
+            .any(|line| line.contains("Start pressed: assigned Xbox Wireless Controller to Alina"))
+    );
+    let saved = decksplit_prism::load_preferences(&root)
+        .expect("load saved prefs")
+        .expect("prefs file exists");
+    assert!(
+        saved
+            .controller_bindings
+            .iter()
+            .any(|binding| binding.player_id == "player-alina"
+                && binding.label == "Xbox Wireless Controller")
+    );
+
+    // Start does not steal an already assigned controller or hijack an open modal.
+    push_button(
+        &mut state,
+        "event11",
+        decksplit_platform::input::PadButton::Start,
+        false,
+    );
+    poll_controllers(&mut state, 1.05, &mut tx);
+    let before = state.events.len();
+    push_button(
+        &mut state,
+        "event10",
+        decksplit_platform::input::PadButton::Start,
+        true,
+    );
+    poll_controllers(&mut state, 1.1, &mut tx);
+    assert_eq!(
+        state.events.len(),
+        before,
+        "assigned controller Start is a no-op"
+    );
+    push_button(
+        &mut state,
+        "event10",
+        decksplit_platform::input::PadButton::Start,
+        false,
+    );
+    poll_controllers(&mut state, 1.15, &mut tx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn start_quick_connect_does_not_hijack_assignment_capture() {
+    let mut state = live_state();
+    state.controllers.started = true;
+    seed_bindings(&mut state);
+    state.apply_controller_snapshot(fixture("m3-live.json"));
+    state.open_player_details("player-alina", "player.card:player-alina");
+    assert!(state.open_assignment_for_player("player-alina"));
+    let mut tx = Tx::default();
+    push_button(
+        &mut state,
+        "event10",
+        decksplit_platform::input::PadButton::Start,
+        true,
+    );
+    assert!(poll_controllers(&mut state, 1.0, &mut tx));
+    // Capture grabs the pressed controller for the modal's player instead of quick assigning.
+    assert_eq!(
+        state
+            .lobby
+            .assignment
+            .as_ref()
+            .and_then(|flow| flow.captured.as_ref())
+            .map(|capture| capture.live_id.as_str()),
+        Some("event10")
+    );
+    assert!(!state.live_capture_waiting());
+}
+
+#[test]
+fn controller_input_is_ignored_while_window_unfocused_and_resumes_on_focus() {
+    let mut state = live_state();
+    state.controllers.started = true;
+    seed_bindings(&mut state);
+    state.apply_controller_snapshot(fixture("m3-live.json"));
+    state
+        .lobby
+        .bindings
+        .retain(|binding| binding.player_id != "player-alina");
+    let mut tx = Tx::default();
+    on_window_focus(&mut state, false, &mut tx);
+    assert!(!state.window_focused);
+    push_button(
+        &mut state,
+        "event11",
+        decksplit_platform::input::PadButton::Start,
+        true,
+    );
+    assert!(!poll_controllers(&mut state, 1.0, &mut tx));
+    assert!(
+        state
+            .lobby
+            .bindings
+            .iter()
+            .all(|binding| binding.player_id != "player-alina"),
+        "Start must not assign while the window is unfocused"
+    );
+    push_button(
+        &mut state,
+        "event11",
+        decksplit_platform::input::PadButton::Start,
+        false,
+    );
+    on_window_focus(&mut state, true, &mut tx);
+    assert!(state.window_focused);
+    push_button(
+        &mut state,
+        "event11",
+        decksplit_platform::input::PadButton::Start,
+        true,
+    );
+    assert!(poll_controllers(&mut state, 2.0, &mut tx));
+    assert!(
+        state
+            .lobby
+            .bindings
+            .iter()
+            .any(|binding| binding.player_id == "player-alina")
+    );
 }
 
 #[test]

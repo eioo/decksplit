@@ -14,7 +14,7 @@ use decksplit_core::{
 use decksplit_platform::input::PadSignal;
 use decksplit_platform::{ControllerSnapshot, PlatformController};
 use decksplit_prism::{NativeControllerBinding, NativePlayer, NativePreferences};
-use rune::{Key, KeyEvent, Tx};
+use rune::{Key, KeyEvent, LiveRegion, Tx};
 
 use crate::catalog::CatalogMode;
 use crate::model::{DetailsView, Overlay, State};
@@ -309,6 +309,40 @@ impl State {
         }
     }
 
+    pub(crate) fn quick_connect_on_start(&mut self, live_id: &str, tx: &mut Tx) -> bool {
+        if self.overlay.is_some()
+            || self.live_session.is_active()
+            || !matches!(self.lobby.session, SessionState::Idle)
+        {
+            return false;
+        }
+        let Some(assignment) = self.lobby.quick_assign_first_available(live_id) else {
+            return false;
+        };
+        self.modal_error = None;
+        let scope = if assignment.persistent {
+            "remembered"
+        } else {
+            "this session only"
+        };
+        self.log(format!(
+            "Start pressed: assigned {} to {} ({scope})",
+            assignment.controller_name, assignment.display_name
+        ));
+        if self.catalog.mode == CatalogMode::Live {
+            self.persist_preferences();
+        }
+        tx.announce(
+            format!(
+                "Assigned {} to {}",
+                assignment.controller_name, assignment.display_name
+            ),
+            LiveRegion::Polite,
+        );
+        tx.instant();
+        true
+    }
+
     pub(crate) fn apply_nav_action(&mut self, action: NavAction, tx: &mut Tx) -> bool {
         match action {
             NavAction::FocusNext => {
@@ -396,6 +430,14 @@ pub fn poll_controllers(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
             changed = true;
         }
     }
+    if !s.window_focused {
+        s.controllers.nav.reset();
+        s.controllers.suppressed_buttons.clear();
+        if changed {
+            tx.instant();
+        }
+        return changed;
+    }
     for event in inputs {
         let Some(input) = core_input(&event.signal) else {
             continue;
@@ -418,12 +460,17 @@ pub fn poll_controllers(s: &mut State, seconds: f64, tx: &mut Tx) -> bool {
             continue;
         }
         if s.controllers.suppressed_buttons.is_empty() {
+            if update.new_press == Some(PadButton::Start) {
+                changed |= s.quick_connect_on_start(&event.live_id, tx);
+            }
             for action in update.actions {
                 changed |= s.apply_nav_action(action, tx);
             }
         }
     }
-    let repeat_allowed = !s.live_capture_waiting() && s.controllers.suppressed_buttons.is_empty();
+    let repeat_allowed = s.window_focused
+        && !s.live_capture_waiting()
+        && s.controllers.suppressed_buttons.is_empty();
     if let Some(action) = s.controllers.nav.tick(seconds)
         && repeat_allowed
     {
