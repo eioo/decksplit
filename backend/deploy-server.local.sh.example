@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Copy to deploy-server.local.sh, edit these values, and keep it private.
+set -euo pipefail
+PACK="Fabulously Optimized"
+DECKSPLIT_ROOT="$HOME/partydeck-minecraft"
+REMOTE_HOST="minecraft@example.invalid"  # SSH destination or configured SSH alias
+REMOTE_DIR="/srv/minecraft/incoming"   # existing dedicated directory, NOT live server for staging
+DEPLOY_MODE="staging"                   # staging or mods-only
+ALLOW_EMPTY_MODS=0                      # explicit opt-in for removing all managed mods
+# In mods-only mode exclude remote-only mods from both transfers and deletion:
+KEEP_REMOTE_MODS=() # e.g. ("lithium-*.jar" "luckperms-*.jar")
+# Optional e.g. GENERATOR_ARGS=(--java /path/to/java)
+GENERATOR_ARGS=()
+
+apply=0; stopped=0
+for arg in "$@"; do
+    case "$arg" in
+      --apply) apply=1 ;;
+      --server-stopped) stopped=1 ;;
+      --help|-h) echo "Usage: $0 [--apply] [--server-stopped]. Defaults to dry run."; exit 0 ;;
+      *) echo "Unknown argument: $arg" >&2; exit 2 ;;
+    esac
+done
+if [[ "$REMOTE_HOST" == *example.invalid* || ! "$REMOTE_HOST" =~ ^([A-Za-z0-9_.-]+@)?[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+    echo "Edit REMOTE_HOST first (SSH user@host or SSH config alias)." >&2; exit 2
+fi
+if [[ "$REMOTE_DIR" != /* || "$REMOTE_DIR" == / || "$REMOTE_DIR" == */../* || "$REMOTE_DIR" == */.. || "$REMOTE_DIR" == *$'\n'* ]]; then
+    echo "Set an absolute dedicated REMOTE_DIR, not /." >&2; exit 2
+fi
+REMOTE_DIR="${REMOTE_DIR%/}"
+if [[ -z "$REMOTE_DIR" ]]; then echo "Invalid remote directory" >&2; exit 2; fi
+if [[ "$DEPLOY_MODE" != staging && "$DEPLOY_MODE" != mods-only ]]; then
+    echo "DEPLOY_MODE must be staging or mods-only." >&2; exit 2
+fi
+if [[ "$DEPLOY_MODE" == mods-only && "$apply" == 1 && "$stopped" != 1 ]]; then
+    echo "Stop the remote Minecraft server yourself, then use --apply --server-stopped." >&2; exit 2
+fi
+command -v rsync >/dev/null || { echo "Install rsync." >&2; exit 1; }
+generated="$(bash "$DECKSPLIT_ROOT/generate-server-files.sh" "$PACK" "${GENERATOR_ARGS[@]}")"
+[[ -d "$generated" && -f "$generated/start.sh" && -f "$generated/variables.txt" && -d "$generated/mods" ]] || {
+    echo "Generator output is incomplete; refusing to sync." >&2; exit 1;
+}
+build="$(basename -- "$generated")"
+pack_key="$(basename -- "$(dirname -- "$generated")")"
+args=(-a --no-owner --no-group --safe-links --protect-args --itemize-changes -e ssh)
+if [[ "$apply" != 1 ]]; then args+=(--dry-run); echo "DRY RUN — no remote files changed." >&2; fi
+if [[ "$DEPLOY_MODE" == staging ]]; then
+    # New directory per run. No --delete, no live-world or settings updates.
+    dest="$REMOTE_DIR/${pack_key}-${build}"
+    args+=(--exclude=/world/ --exclude='/world_*/' --exclude=/saves/ --exclude=/logs/ --exclude=/crash-reports/ --exclude=/screenshots/ --exclude=/eula.txt --exclude=/accounts.json --exclude=/.decksplit-backups/)
+    rsync "${args[@]}" -- "$generated/" "$REMOTE_HOST:$dest/"
+    echo "Staging destination: $REMOTE_HOST:$dest"
+else
+    # Exact mods-only mirror; server settings, config and world never included.
+    if [[ "$ALLOW_EMPTY_MODS" != 1 && -z "$(find "$generated/mods" -maxdepth 1 -type f -iname '*.jar' -print -quit)" ]]; then
+        echo "Generated mods directory is empty. Explicitly set ALLOW_EMPTY_MODS=1 to proceed." >&2; exit 1
+    fi
+    args+=(--delete-delay --backup "--backup-dir=$REMOTE_DIR/.decksplit-mod-backups/${pack_key}-${build}")
+    for pattern in "${KEEP_REMOTE_MODS[@]}"; do args+=("--exclude=$pattern"); done
+    echo "Mods-only mirror may delete remote mods not present locally, except exclusions." >&2
+    rsync "${args[@]}" -- "$generated/mods/" "$REMOTE_HOST:$REMOTE_DIR/mods/"
+    echo "Mods destination: $REMOTE_HOST:$REMOTE_DIR/mods/"
+fi
+if [[ "$apply" != 1 ]]; then echo "Review changes, then run with --apply (and --server-stopped for mods-only)."; fi
