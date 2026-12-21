@@ -219,6 +219,11 @@ pub fn scan_catalog(root: &Path) -> Result<CatalogScan, CatalogScanError> {
             });
             continue;
         }
+        // Prism creates internal hidden/temp folders (for example `.tmp`) inside `instances/`.
+        // They are not user packs, so ignore them without counting or reporting an issue.
+        if id.starts_with('.') {
+            continue;
+        }
         if is_generated_id(id, &legacy_ids) {
             scan.generated_skipped += 1;
             continue;

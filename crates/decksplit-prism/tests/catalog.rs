@@ -154,6 +154,9 @@ fn skips_invalid_instances_and_reports_actionable_issues() {
     );
 
     let dir = root.join("PrismLauncher/instances");
+    // Hidden/temp directories created by Prism (for example `.tmp`) are ignored silently.
+    fs::create_dir_all(dir.join(".tmp")).unwrap();
+    fs::create_dir_all(dir.join(".hidden-temp")).unwrap();
     // Missing instance.cfg.
     fs::create_dir_all(dir.join("missing-cfg")).unwrap();
     // Invalid mmc-pack JSON.
@@ -208,6 +211,13 @@ fn skips_invalid_instances_and_reports_actionable_issues() {
         scan.issues
             .iter()
             .any(|i| i.diagnostic().contains("missing instance.cfg"))
+    );
+    assert!(
+        !scan.issues.iter().any(|i| i
+            .instance_id
+            .as_deref()
+            .is_some_and(|id| id.starts_with('.'))),
+        "hidden/temp instance directories must be ignored without issues"
     );
     assert!(
         scan.issues
