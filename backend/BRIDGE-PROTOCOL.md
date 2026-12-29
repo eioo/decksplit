@@ -29,6 +29,10 @@ already refuses links.
   modern Minecraft, `exclusiveFullscreen:true` unless `DECKSPLIT_FULLSCREEN_MODE=borderless`) to
   every safe instance directory under `PrismLauncher/instances`; emits a single `fullscreen` event
   with the sorted updated instance IDs. Skips symlinks, hidden directories and unsafe instances.
+  Existing options are preserved; missing/stub options are seeded from
+  `minecraft/config/modpack_defaults/options.txt` or a valid data `version:` is discovered from a
+  sibling instance/client jar. `startedCleanly:true` is set so Minecraft's interrupted-startup
+  fullscreen reset does not undo the setting, and matching modpack defaults are updated too.
 - `export-mrpack --base-id ID [--output PATH]` — exports an unmodified base instance as a
   `.mrpack` archive without changing the instance. Prefers Prism's cached original Modrinth
   archive when its embedded index matches the instance (`source:"prism-cache"`), otherwise rebuilds

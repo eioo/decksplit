@@ -1178,3 +1178,20 @@ Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
 - **Hardware validation pending:** confirm real WebP icons render on Deck, every existing base/player
   instance gets fullscreen options, unstarted base disables Play with visible error, and binary
   export file opens/imports in Prism/Modrinth.
+
+## Post-M5 follow-up — 2026-12-22 / fullscreen options preserved through Minecraft resets and modpack defaults
+
+- **Status:** implemented and host-verified; Steam Deck reachable deployment/hardware confirmation pending.
+- **Cause/fix:** fullscreen settings alone were not enough when options lacked a valid data
+  `version:`, a modpack Config Manager default-options file was present, or Minecraft had saved
+  `startedCleanly:false` from an interrupted previous startup (Minecraft resets fullscreen on next
+  start). New `backend/fullscreen.py` (used by `configure_fullscreen`/`configure_all_fullscreen`)
+  preserves existing valid options, seeds missing/two-line stub options from
+  `config/modpack_defaults/options.txt`, discovers a missing data version from a same-version sibling
+  or Prism client jar, writes `fullscreen:true` + modern `exclusiveFullscreen:true` (or borderless),
+  sets `startedCleanly:true`, and updates matching modpack defaults. Symlinks are rejected/skipped.
+- **Tests:** added `backend/test_fullscreen.py` (preserve/repair/seed/jar-version/borderless/symlink)
+  and updated `test_v4.py` expectations; `cd backend && python3 -m unittest -q test_v4
+  test_serverpack test_bridge test_mrpack test_fullscreen` → **51 tests OK**.
+- **Pending:** Deck (`gabeboy`) was offline (last seen 12h) so deploy and inspection of the manually
+  configured instance could not run; deploy and verify all instances launch fullscreen when online.

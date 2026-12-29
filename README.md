@@ -46,7 +46,9 @@ duplicates (`java`, `libraries`, `assets`) by merging identical contents into th
 files are reported without being overwritten. The native catalog now renders real Prism modpack
 icons (PNG, JPEG, SVG and WebP from `PrismLauncher/icons/` via `iconKey`), defaults every safe
 instance to Minecraft fullscreen (`fullscreen:true` plus `exclusiveFullscreen:true` on modern
-Minecraft, applied when instances are enabled/prepared and by a one-time live sync at startup),
+Minecraft, preserving valid options, seeding from modpack defaults/known data version and marking
+`startedCleanly:true` so Minecraft does not reset fullscreen after interrupted startups; applied
+when instances are enabled/prepared and by a one-time live sync at startup),
 and keeps instances that Prism has never launched visibly read-only setup blockers: Play stays
 disabled and an error appears next to readiness until the instance is launched once in Prism
 Launcher. Started state comes from Prism launch-time markers or game logs; config/options files

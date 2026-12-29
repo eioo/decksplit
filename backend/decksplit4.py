@@ -4,6 +4,7 @@ import argparse, contextlib, fcntl, filecmp, hashlib, json, os, re, shlex, shuti
 from pathlib import Path
 from types import SimpleNamespace
 import decksplit as d
+import fullscreen as fullscreen_options
 
 VERSION = "0.4.3"
 CONTROLIFY_DEFAULTS = {"generic":{"guide":{"ingame_gui_scale":2,"screen_gui_scale":2}}}
@@ -68,7 +69,7 @@ def initialize(root, args=None):
     code=root/"v4"
     if Path(__file__).resolve()!= (code/"decksplit4.py").resolve():
         d.require_closed(root)
-    for name in ("decksplit.py","wizard.py","decksplit4.py","wizard4.py","serverpack.py","generate-server-files.sh","deploy-server.local.sh.example"):
+    for name in ("decksplit.py","wizard.py","decksplit4.py","wizard4.py","fullscreen.py","serverpack.py","generate-server-files.sh","deploy-server.local.sh.example"):
         src=Path(__file__).with_name(name)
         dst=code/name
         if src.resolve()!=dst.resolve(): d.atomic(dst,src.read_bytes(),0o755)
@@ -362,24 +363,8 @@ def configure_all_fullscreen(root):
         except (RuntimeError,OSError,ValueError,KeyError): continue
     return updated
 def configure_fullscreen(instance):
-    """Minecraft 26.1+ separates borderless from exclusive fullscreen."""
-    game=d.game_dir(instance)
-    options=game/"options.txt"
-    components=d.pack_document(instance)["components"]
-    version=next((c.get("version") or c.get("cachedVersion") or "" for c in components if c.get("uid")=="net.minecraft"),"")
-    # Old Minecraft only has the fullscreen flag. New calendar-versioned
-    # releases support the exclusiveFullscreen option (26.1-pre-2 onward).
-    modern=bool(re.match(r"^(?:2[6-9]|[3-9][0-9])\.",str(version)))
-    mode=os.environ.get("DECKSPLIT_FULLSCREEN_MODE","exclusive").lower()
-    if mode not in ("exclusive","borderless"): d.fail("DECKSPLIT_FULLSCREEN_MODE must be exclusive or borderless")
-    d.set_fullscreen(game)
-    if modern:
-        raw=options.read_text(errors="surrogateescape")
-        value="exclusiveFullscreen:"+("true" if mode=="exclusive" else "false")
-        new,n=re.subn(r"(?m)^exclusiveFullscreen:.*$",value,raw)
-        if not n: new=raw.rstrip("\n")+"\n"+value+"\n"
-        if new!=raw: d.atomic(options,new.encode(errors="surrogateescape"))
-    return f"fullscreen:true"+(f", exclusiveFullscreen:{str(mode=='exclusive').lower()}" if modern else "")
+    """Apply Minecraft fullscreen defaults through the dedicated helper module."""
+    return fullscreen_options.configure(instance)
 def match_slot_size(instance):
     """Optional window-size fallback: only query the inherited nested X display."""
     if os.environ.get("DECKSPLIT_MATCH_SLOT_SIZE")!="1" or not os.environ.get("DISPLAY"): return
