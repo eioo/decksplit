@@ -164,10 +164,14 @@ pub fn stop_kwin_script() -> Result<(), RuntimeError> {
 
 /// Preserve PartyDeck's Gaming Mode `kwin_wayland` session wrapper shape. Hardware validation
 /// on SteamOS Gaming Mode remains pending.
+fn shell_quote(arg: &str) -> String {
+    format!("\"{}\"", arg.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 pub fn gaming_mode_plan(width: u32, height: u32, inner_args: &[String]) -> CommandSpec {
     let inner = inner_args
         .iter()
-        .map(|arg| format!("\"{arg}\""))
+        .map(|arg| shell_quote(arg))
         .collect::<Vec<_>>()
         .join(" ");
     CommandSpec {
@@ -184,6 +188,7 @@ pub fn gaming_mode_plan(width: u32, height: u32, inner_args: &[String]) -> Comma
         env: vec![
             ("DECKSPLIT_SCREEN_WIDTH".into(), width.to_string()),
             ("DECKSPLIT_SCREEN_HEIGHT".into(), height.to_string()),
+            ("DECKSPLIT_KWIN_NESTED".into(), "1".into()),
         ],
     }
 }

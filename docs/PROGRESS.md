@@ -1195,3 +1195,42 @@ Actual Steam Deck/Prism/Gamescope/Minecraft hardware validation remains pending.
   test_serverpack test_bridge test_mrpack test_fullscreen` → **51 tests OK**.
 - **Pending:** Deck (`gabeboy`) was offline (last seen 12h) so deploy and inspection of the manually
   configured instance could not run; deploy and verify all instances launch fullscreen when online.
+
+## Post-M5 follow-up — 2026-12-29 / Gaming Mode nested KWin session
+
+- **Status:** implemented, host-verified and deployed to the Steam Deck; real Play-button gameplay
+  validation in Gaming Mode remains pending.
+- **Bug / root cause:** SteamOS Gaming Mode runs under Gamescope without an `org.kde.KWin` DBus
+  service, so loading the split-screen KWin script failed with `KWin startup failed: KWin DBus
+  command qdbus6: exited with exit status: 1` (`Cannot find 'org.kde.kwin.Scripting.loadScript' ...
+  Service 'org.kde.KWin' does not exist`).
+- **Implemented:**
+  - New `crates/decksplit-app/src/kwin_session.rs` runs at startup before the app initializes:
+    when `XDG_CURRENT_DESKTOP` includes `gamescope` (or `--kwin` is passed), it is not already
+    nested (`DECKSPLIT_KWIN_NESTED=1`), not using direct runtime display, and `kwin_wayland` is
+    available, it re-execs via `CommandExt::exec` into `kwin_wayland --xwayland --width 1280
+    --height 800 --exit-with-session <inner app>`. Using `exec` keeps the service/shortcut process
+    alive as `kwin_wayland` instead of orphaning it when the outer wrapper exits.
+  - `crates/decksplit-runtime/src/kwin.rs` `gaming_mode_plan` now shell-escapes inner arguments,
+    injects `DECKSPLIT_KWIN_NESTED=1`, and keeps the shared 1280x800 Gaming Mode plan.
+  - `crates/decksplit-runtime/tests/plan_contract.rs` covers nested marker/env and quoting.
+  - Local-only ignored deploy helper now detects Gaming Mode and only syncs/updates the executable
+    (does not auto-start or treat the intentionally nested launch as a failure); desktop mode still
+    launches normally.
+- **Tests executed:**
+  - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
+    `cargo test --workspace --locked` → **128 passed, 1 ignored**.
+  - `cd backend && python3 -m unittest -q test_v4 test_serverpack test_bridge test_mrpack
+    test_fullscreen` → **51 tests OK**.
+  - `python3 scripts/headless/run.py` → **95/95 scripted headless checks passed**.
+  - `python3 scripts/headless/scenes.py` → **141/141 scene artifacts rendered at scale 1**.
+- **Deck validation so far:** updated executable/backend deployed to
+  `/home/deck/Applications/DeckSplit`; manual Gaming Mode launch confirmed `kwin_wayland` nested
+  under Gamescope starts the inner app, exposes `org.kde.KWin /Scripting`, and successfully
+  load/start/unloads `splitscreen_kwin_vertical.js` over `qdbus6`. Deploy helper now reports
+  `Gaming Mode detected; executable updated. Start DeckSplit from its Steam shortcut.` without
+  launching.
+- **Pending:** launch the Steam shortcut, press Play Minecraft in Gaming Mode, and confirm both
+  slots launch fullscreen within the nested KWin session (`data/v4-logs/decksplit-session/`).
+- **Confirmation:** No real Minecraft/Java launch or device grabs in host tests; no system/global
+  config changes and no `ref/` changes.

@@ -10,6 +10,7 @@ mod catalog_install;
 mod catalog_runtime;
 mod controller_runtime;
 mod controller_worker;
+mod kwin_session;
 mod labels;
 mod lobby_view;
 mod modals;
@@ -219,6 +220,7 @@ fn resolve_session_launch_config() -> SessionLaunchConfig {
 }
 
 fn main() {
+    kwin_session::maybe_wrap_in_kwin();
     let (root, source) = resolve_launch_root();
     let controller_source = resolve_controller_source();
     let session_launch = resolve_session_launch_config();

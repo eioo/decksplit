@@ -31,7 +31,10 @@ controller (Unassigned/Disconnected, in player order), persists remembered bindi
 an assigned controller, capture modal or active session, and controller input/navigation is paused
 while the app window is unfocused. Default Play uses Gamescope+KWin when available and otherwise
 falls back automatically to direct Bubblewrap windows without KWin (with a logged warning);
-explicit `--runtime-display gamescope` stays strict. The default managed root is now
+explicit `--runtime-display gamescope` stays strict. In SteamOS Gaming Mode (`XDG_CURRENT_DESKTOP=gamescope`)
+the app automatically re-execs inside a nested full-screen `kwin_wayland` session so the KWin DBus
+split-screen script is available; no extra launch arguments are needed (`--kwin` remains supported,
+and `DECKSPLIT_KWIN_NESTED=1` guards against recursive wrapping). The default managed root is now
 `<executable dir>/data`, and an existing `<executable dir>/partydeck-minecraft` root is renamed to
 `data` on startup when `data` does not exist, preserving all Prism/player/preference files.
 Live mode also watches catalog-relevant filesystem metadata (root/Prism/instances, instance configs

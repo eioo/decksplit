@@ -442,7 +442,13 @@ fn kwin_scripts_and_gaming_mode_commands_are_planned_without_execution() {
         [
             ("DECKSPLIT_SCREEN_WIDTH".into(), "1280".into()),
             ("DECKSPLIT_SCREEN_HEIGHT".into(), "800".into()),
+            ("DECKSPLIT_KWIN_NESTED".into(), "1".into()),
         ]
+    );
+    let escaped = gaming_mode_plan(1280, 800, &["/path with space".into(), "a\"b".into()]);
+    assert_eq!(
+        escaped.args.last().unwrap(),
+        "\"/path with space\" \"a\\\"b\""
     );
     let _ = fs::remove_dir_all(&dir);
     let _ = Path::new("/tmp");
